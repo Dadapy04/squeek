@@ -271,7 +271,7 @@ export const DICT = {
   'settings.sens': { id: 'Sensitivitas kamera', en: 'Camera sensitivity' },
   'settings.size': { id: 'Ukuran tombol', en: 'Button size' },
   'settings.inset': { id: 'Jarak tombol dari tepi', en: 'Button inset' },
-  'settings.guide': { id: 'Geser kiri untuk jalan, kanan untuk kamera. Ketuk Lari untuk berlari sampai berhenti. PC · WASD, ⇧ lari, klik kiri serang, seret kanan putar, V bidik dengan mouse, C kamera, F tangkis, K hindar, E buka, G ambil, I tas, Esc jeda.', en: 'Move on the left, look on the right. Tap Sprint to run until you stop. PC · WASD, Shift sprint, left click attack, right drag turn, V mouse aim, C camera, F guard, K dodge, E interact, G loot, I bag, Esc pause.' },
+  'settings.guide': { id: 'Geser kiri untuk jalan, kanan untuk kamera. Ketuk Lari untuk berlari sampai berhenti. PC · WASD, ⇧ lari, klik kiri serang, seret kanan putar, V bidik dengan mouse, C kamera, F tangkis, K hindar, E buka, G ambil, I tas, Q jiwa, Esc jeda. Gamepad · X tebas, B hindar, A aksi, Y jiwa, LB tangkis, RB lari, Start jeda. Di tangga A turun, B batal.', en: 'Move on the left, look on the right. Tap Sprint to run until you stop. PC · WASD, Shift sprint, left click attack, right drag turn, V mouse aim, C camera, F guard, K dodge, E interact, G loot, I bag, Q soul, Esc pause. Gamepad · X attack, B evade, A action, Y soul, LB guard, RB sprint, Start pause. On stairs A descends, B cancels.' },
   'hud.turn': { id: 'Kamera', en: 'Camera' },
   'base.account': { id: 'Dompet & peringkat', en: 'Wallet & ranks' },
   'risk.timer': { id: 'Pemburu · {n} dtk', en: 'Hunter · {n}s' },
