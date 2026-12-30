@@ -233,6 +233,7 @@ export function drawExtract(
   }
   const targetId = claimTarget(run)?.id
   for (const drop of run.drops) {
+    if (drop.room && drop.room !== run.roomId) continue
     const from = drop.fromX != null ? at(drop.fromX, drop.fromY ?? drop.y) : undefined
     const spot = at(drop.x, drop.y)
     const marked = drop.id === targetId

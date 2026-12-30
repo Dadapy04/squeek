@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 import { mintUnit } from '../src/extract/coins.ts'
-import { deploy, freshSave, HUNTER, huntDelay, lootAtRisk, step, warpFloor } from '../src/extract/sim.ts'
+import { claimLoot, claimTarget, dropFromBag, deploy, freshSave, HUNTER, huntDelay, lootAtRisk, step, warpFloor } from '../src/extract/sim.ts'
 import { loadExtract, writeExtract } from '../src/extract/save.ts'
 
 const still = { moveX:0,moveY:0,attack:false,block:false,dodge:false,interact:false,use:null }
@@ -54,4 +54,18 @@ it('rewards a last-second guard and interrupts a greedy extract', () => {
     expect(!!r.escapeFlash).toBe(block)
     expect(!!f.stun).toBe(block)
   }
+})
+
+it('requires returning to the same room for abandoned loot', () => {
+  const r = rich().run!
+  r.roomId='room-start'
+  dropFromBag(r,'relic',1)
+  const item=r.drops[0]!
+  item.handsOff=false
+  r.roomId='room-mine'
+  expect(claimTarget(r)).toBeNull()
+  expect(claimLoot(r,item.id,'local')).toBe('far')
+  r.roomId='room-start'
+  expect(claimTarget(r)?.id).toBe(item.id)
+  expect(claimLoot(r,item.id,'local')).toBe('ok')
 })

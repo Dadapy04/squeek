@@ -102,6 +102,7 @@ export function encounters(b:Batch,r:Run,angle:number,time:number,accent:number)
     }
   }
   for(const drop of r.drops) {
+    if (drop.room && drop.room !== r.roomId) continue
     const value=drop.unit?.coins??drop.spear?.coins??drop.blade?.coins??0
     const color=value>=36?0xff89fa:value>=18?gold:mint
     b.at(drop.x,drop.y,angle)

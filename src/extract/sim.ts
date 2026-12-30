@@ -72,6 +72,7 @@ export interface Stack {
 export type { ItemOrigin, ItemUnit }
 
 export interface Drop {
+  room?: string
   id: string
   kind: ItemKind
   x: number
@@ -1458,6 +1459,7 @@ function slayFoe(run: Run, foe: Foe): void {
     const loot: ItemKind = foe.kind === 'spitter' || foe.kind === 'lurker' || foe.kind === 'spore' || foe.kind === 'web' ? 'ore' : foe.kind === 'beetle' || foe.kind === 'mole' || foe.kind === 'crusher' ? 'shard' : 'scrap'
     const drop: Drop = { id: `drop-${foe.id}`, kind: loot, x: foe.x, y: foe.y + 16 }
     if ((run.depth || 1) >= 2 && !foe.child) drop.unit = bossUnit(run, loot, foe.id.length)
+    drop.room = run.roomId
     run.drops.push(drop)
     if (foe.kind === 'jelly' && !foe.child) {
       const childHp = Math.max(24, Math.round((foe.maxHp ?? foe.hp) * 0.45))
@@ -1824,6 +1826,7 @@ export function claimTarget(run: Run): Drop | null {
   let best: Drop | null = null
   let bestD = PICKUP_RADIUS
   for (const drop of run.drops) {
+    if (drop.room && drop.room !== run.roomId) continue
     if (drop.claimedBy || !dropLanded(run, drop) || drop.handsOff) continue
     const dist = Math.hypot(drop.x - run.x, drop.y - run.y)
     if (dist <= bestD) {
@@ -1860,6 +1863,7 @@ export function dropFromBag(run: Run, kind: ItemKind, n: number, coins?: number)
     const ang = (i / units.length) * Math.PI * 2
     const unit = units[i]
     run.drops.push({
+      room: run.roomId,
       id: `drop-bag-${kind}-${Math.floor(run.age * 1000)}-${i}-${run.drops.length}`,
       kind,
       x: run.x + Math.cos(ang) * 12,
@@ -1878,6 +1882,7 @@ export function dropFoundSpear(run: Run, id: string): { ok: true } | { ok: false
   if (!spear) return { ok: false, reason: t('err.noSpear') }
   run.found = (run.found ?? []).filter((item) => item.id !== id)
   run.drops.push({
+    room: run.roomId,
     id: `drop-spear-${id}`,
     kind: 'tombak',
     x: run.x + 12,
@@ -1894,6 +1899,7 @@ export function dropFoundSpear(run: Run, id: string): { ok: true } | { ok: false
 export function claimLoot(run: Run, itemId: string, claimant: string): ClaimResult {
   const drop = run.drops.find((item) => item.id === itemId)
   if (!drop) return 'missing'
+  if (drop.room && drop.room !== run.roomId) return 'far'
   if (drop.claimedBy) return 'taken'
   if (!dropLanded(run, drop)) return 'hover'
   if (Math.hypot(drop.x - run.x, drop.y - run.y) > PICKUP_RADIUS) return 'far'
@@ -3073,6 +3079,7 @@ function layDrop(run: Run, drop: Drop, fromX: number, fromY: number, index: numb
   drop.y = spot.y
   drop.born = run.age
   drop.hover = 0.58
+  drop.room = run.roomId
   drop.fromX = fromX
   drop.fromY = fromY
   run.drops.push(drop)

@@ -381,6 +381,10 @@ function drops(value: unknown): Run['drops'] {
     if (typeof id !== 'string' || !KINDS.includes(kind as ItemKind)) continue
     const extra = row as { born?: unknown; hover?: unknown; claimedBy?: unknown; fromX?: unknown; fromY?: unknown; handsOff?: unknown }
     const drop: Drop = { id, kind: kind as ItemKind, x: num((row as { x?: unknown }).x), y: num((row as { y?: unknown }).y) }
+    const room = (row as Partial<Drop>).room
+    if (typeof room === 'string') drop.room = room
+    const blade = asBlade((row as Partial<Drop>).blade)
+    if (drop.kind === 'sword' && blade) drop.blade = blade
     if (typeof extra.born === 'number' && Number.isFinite(extra.born)) drop.born = extra.born
     if (typeof extra.hover === 'number' && Number.isFinite(extra.hover)) drop.hover = extra.hover
     if (extra.handsOff === true) drop.handsOff = true
