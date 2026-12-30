@@ -274,6 +274,7 @@ export function drawExtract(
     gait: run.gait,
     stepping: run.stepping,
     swing: run.swing,
+    backhand: run.backhand,
     sword: run.sword || run.spear != null || run.blade != null,
     weapon: run.spear ? 'spear' : 'sword',
     spearRarity: run.spear?.rarity,
@@ -564,7 +565,7 @@ function tickEffects(run: Run): void {
   }
   watchBoss(run, frames)
   if (run.swing > 0 && effectBudget === 'full') {
-    const aim = swordAim(run.facing, run.swing)
+    const aim = swordAim(run.facing, run.swing, run.backhand)
     const crumb = takeCrumb()
     crumb.x = run.x + Math.cos(aim) * SWING_REACH * 0.82
     crumb.y = run.y + Math.sin(aim) * SWING_REACH * 0.82

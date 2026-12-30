@@ -43,7 +43,7 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
   scene.add(floor,sky,sun,lantern,rim,firelight)
   const point=new T.Vector3()
   let lastRoom='', depth=0, wallKey='', heading=0, lastTime=0, prev:Run|null=null
-  let fx=0,fz=0
+  let fx=0,fz=0,prevX=0,prevZ=0,phase=0,stride=0,guard=0
   const loader=new T.TextureLoader()
   const frustum=new T.Frustum()
   const viewProjection=new T.Matrix4()
@@ -133,6 +133,14 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     const ease=jump || reduced.matches ? 1 : 1-Math.exp(-dt*17)
     const target=Math.PI/2-r.facing
     heading+=Math.atan2(Math.sin(target-heading),Math.cos(target-heading))*(r.swing||r.blocking?1:ease)
+    const moved=jump?0:Math.min(126*dt,Math.hypot(r.x-prevX,r.y-prevZ))
+    prevX=r.x
+    prevZ=r.y
+    const walking=r.stepping && !jump && !reduced.matches
+    const speed=walking && dt>0 ? moved/dt : 0
+    if (walking) phase+=moved*(r.sprinting?0.126:0.139)
+    stride+=((speed/97)-stride)*ease
+    guard+=(Number(r.blocking)-guard)*ease
     fx+=(r.x-fx)*ease
     fz+=(r.y-fz)*ease
     lastRoom=nextRoom
@@ -176,7 +184,7 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     rim.position.set(r.x-64*x,31,r.y-64*z)
     actors.begin()
     encounters(actors,r,yaw,time,accent)
-    knight(actors,r,heading,reduced.matches)
+    knight(actors,r,heading,reduced.matches,phase,stride,guard)
     const foes=foeView(r)
     for(const f of foes) {
       const behind=(f.x-r.x)*x+(f.y-r.y)*z
