@@ -3,7 +3,7 @@ import { Batch } from './batch.ts'
 import { bossPattern } from '../depths.ts'
 import { roomAt } from '../dungeon.ts'
 import {
-  EXTRACT_ZONE, BLAST_RADIUS, HUNTER, STAIRS, runCrates, slowZones, stairsOpen, type Run, type Foe,
+  EXTRACT_TIME, EXTRACT_ZONE, BLAST_RADIUS, HUNTER, STAIRS, runCrates, slowZones, stairsOpen, type Run, type Foe,
 } from '../sim.ts'
 
 const gold=0xffc45b, flame=0xff5133, mint=0x67ffbd, iron=0x39445a, wood=0x8b4930
@@ -61,6 +61,17 @@ export function encounters(b:Batch,r:Run,angle:number,time:number,accent:number)
   const here=r.chart && roomAt(r.chart,r.roomId)
   if (r.zone==='pangkalan'||here?.role==='extract'||here?.role==='fast') {
     circle(b,EXTRACT_ZONE.x,EXTRACT_ZONE.y,EXTRACT_ZONE.r,mint)
+    if(r.channel>0) {
+      // Energy closes around the point where the player is banking loot.
+      const progress=Math.min(1,r.channel/EXTRACT_TIME)
+      const diameter=EXTRACT_ZONE.r*2*(1-progress)
+      b.add('loop',0xddfff6,0,0.65,0,diameter,1,diameter)
+      b.add('halo',0x69fadc,0,0.6,0,84,84,1,0,-Math.PI/2)
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6+time*0.4, height=2+progress*32
+        b.add('fire',mint,36*Math.cos(a),height/2,36*Math.sin(a),1.4,height,1.4)
+      }
+    }
     for(let i=0;i<18;i++) {
       const a=i*Math.PI/9+time*0.21
       b.add('fire',mint,39*Math.cos(a),4+3*Math.sin(i+time*2),39*Math.sin(a),1,9,1)

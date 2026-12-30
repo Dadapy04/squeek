@@ -38,7 +38,7 @@ function clamp01(n: number): number {
 }
 
 const GAP: Record<string, number> = {
-  'player.step': 320,
+  'player.step': 125,
   'player.swing': 90,
   'swing.reject': 40,
   'player.hit': 40,
@@ -50,7 +50,7 @@ const GAP: Record<string, number> = {
   'world.pick': 90,
   'world.hazard': 180,
   'world.coin': 40,
-  'player.heart': 1600,
+  'player.heart': 550,
   'world.hum': 2000,
 }
 
@@ -154,6 +154,8 @@ const CUE_OF: Record<keyof CueDelta, SoundCue> = {
 export interface Ear {
   hp: number
   stepping: boolean
+  footfall?: number
+  pulse?: number
   swing: number
   dodge: number
   blocking: boolean
@@ -185,7 +187,7 @@ export interface Ear {
 export function deltaFromSnaps(prev: Ear | null, next: Ear): CueDelta {
   if (!prev) return next.hum ? { hum: true } : {}
   const d: CueDelta = {}
-  if (next.stepping) d.step = true
+  if (next.stepping && (next.footfall==null || next.footfall!==prev.footfall)) d.step = true
   if (next.swing > prev.swing + 0.05) d.swing = true
   if (next.dodge > prev.dodge) d.dodge = true
   if ((next.blocking && !prev.blocking) || (next.shield ?? 0) < (prev.shield ?? 0)) d.block = true
@@ -193,7 +195,7 @@ export function deltaFromSnaps(prev: Ear | null, next: Ear): CueDelta {
   if (next.hp < prev.hp - 0.5 && next.hp > 0) d.hurt = true
   if (prev.hp > 0 && next.hp <= 0) d.death = true
   if (next.hp > prev.hp + 0.5) d.heal = true
-  if (next.low && !prev.low) d.heart = true
+  if (next.low && (!prev.low || next.pulse!==prev.pulse)) d.heart = true
   if (next.sword > prev.sword || next.slots > prev.slots) d.upgrade = true
   if (next.wind > prev.wind + 0.05) d.wind = true
   if (next.heard > 0 && prev.heard <= 0) d.alert = true
@@ -252,7 +254,12 @@ function recipe(id: string): Recipe {
   const freq = 90 + (n % 28) * 18
   if (id.includes('boom') || id.includes('death') || id.includes('break')) return { wave: 'sawtooth', freq: 70 + (n % 5) * 12, dur: 0.28, slide: 0.35, noise: 0.7, gain: 0.22 }
   if (id.includes('fanfare') || id.includes('upgrade') || id.includes('take')) return { wave: 'square', freq: 440 + (n % 6) * 40, dur: 0.22, slide: 1.4, noise: 0, gain: 0.12 }
-  if (id === 'player.step') return { wave: 'sine', freq: 190, dur: 0.07, slide: 0.78, noise: 0.04, gain: 0.04 }
+  if (id === 'player.step') return { wave:'sine',freq:165,dur:0.12,slide:0.36,noise:2.8,gain:0.103 }
+  if (id === 'player.heart') return { wave:'sine',freq:112,dur:0.32,slide:0.52,noise:0,gain:0.20 }
+  if (id === 'world.hum') return { wave:'sine',freq:132,dur:0.39,slide:1.22,noise:0.08,gain:0.115 }
+  if (id === 'world.tick') return { wave:'triangle',freq:680,dur:0.132,slide:0.34,noise:0.34,gain:0.17 }
+  if (id === 'foe.alert') return { wave:'triangle',freq:231,dur:0.36,slide:0.38,noise:0.65,gain:0.19 }
+  if (id === 'foe.wind') return { wave:'triangle',freq:93,dur:0.29,slide:3.2,noise:0.82,gain:0.15 }
   if (id.includes('pick') || id.includes('coin')) return { wave: 'square', freq: 140 + (n % 8) * 20, dur: 0.05, slide: 0.6, noise: 0.4, gain: 0.08 }
   if (id.includes('wind') || id.includes('swing') || id.includes('dodge')) return { wave: 'sawtooth', freq: 520, dur: 0.12, slide: 0.4, noise: 0.25, gain: 0.08 }
   if (id.includes('hurt') || id.includes('hazard')) return { wave: 'square', freq: 180, dur: 0.1, slide: 0.5, noise: 0.3, gain: 0.1 }
@@ -330,7 +337,7 @@ function noiseBuffer(audio: AudioContext): AudioBuffer {
   return buffer
 }
 
-export function playCue(id: SoundCue, pref: AudioPref, now = typeof performance === 'undefined' ? Date.now() : performance.now(), host: AudioHost | null = typeof window === 'undefined' ? null : window, pan = 0): boolean {
+export function playCue(id: SoundCue, pref: AudioPref, now = typeof performance === 'undefined' ? Date.now() : performance.now(), host: AudioHost | null = typeof window === 'undefined' ? null : window, pan = 0, floor = 1): boolean {
   if (pref.muted || pref.sfx <= 0) return false
   if (!allowSound(id, now, last)) return false
   const audio = context(host)
@@ -339,7 +346,7 @@ export function playCue(id: SoundCue, pref: AudioPref, now = typeof performance 
   const tone = RECIPE[id]
   const step = id === 'player.step'
   const when = audio.currentTime
-  const jitter = step ? 0.84 + Math.random() * 0.3 : 0.94 + Math.random() * 0.12
+  const jitter = step ? (floor===5?1.45:floor===2?0.76:1) * (0.93 + Math.random() * 0.14) : 0.94 + Math.random() * 0.12
   while (voices.length >= MAX_VOICES) {
     const old = voices.shift()
     try { old?.gain.disconnect() } catch { /* already ended */ }
@@ -350,9 +357,15 @@ export function playCue(id: SoundCue, pref: AudioPref, now = typeof performance 
     gain.gain.setValueAtTime(peak*0.14, when)
     gain.gain.linearRampToValueAtTime(peak, when+0.112)
     gain.gain.exponentialRampToValueAtTime(0.0001, when + tone.dur)
+  } else if (id==='player.heart') {
+    gain.gain.setValueAtTime(0.0001,when)
+    gain.gain.linearRampToValueAtTime(peak,when+0.012)
+    gain.gain.exponentialRampToValueAtTime(0.0001,when+0.116)
+    gain.gain.linearRampToValueAtTime(peak*0.67,when+0.164)
+    gain.gain.exponentialRampToValueAtTime(0.0001,when+tone.dur)
   } else {
     gain.gain.setValueAtTime(0.0001, when)
-    gain.gain.linearRampToValueAtTime(Math.max(0.0002, peak), when + (step ? 0.03 : 0.008))
+    gain.gain.linearRampToValueAtTime(Math.max(0.0002, peak), when + 0.008)
     gain.gain.exponentialRampToValueAtTime(0.0001, when + tone.dur)
   }
   if (pan && audio.createStereoPanner) {
@@ -384,7 +397,13 @@ export function playCue(id: SoundCue, pref: AudioPref, now = typeof performance 
     src.buffer = noiseBuffer(audio)
     const ng = audio.createGain()
     ng.gain.value = tone.noise * peak
-    if (id === 'player.swing' || id === 'player.dodge') {
+    if (step) {
+      const grit=audio.createBiquadFilter()
+      grit.type='bandpass'
+      grit.frequency.value=([1100,550,860,1400,2300,720,1550][floor-1]??1100)*jitter
+      src.connect(grit)
+      grit.connect(ng)
+    } else if (id === 'player.swing' || id === 'player.dodge') {
       // A narrow air hiss opens during the cut and falls away at recovery.
       const air=audio.createBiquadFilter()
       air.type='bandpass'

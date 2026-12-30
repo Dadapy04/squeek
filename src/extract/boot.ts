@@ -1118,6 +1118,8 @@ function earOf(run: NonNullable<ExtractSave['run']>): Ear {
   return {
     hp: run.hp,
     stepping: run.stepping,
+    footfall: Math.floor((run.stridePhase??0)/Math.PI),
+    pulse: Math.floor(run.age/0.84),
     swing: run.swing,
     dodge: run.dodge,
     blocking: run.blocking,
@@ -1168,8 +1170,9 @@ function hear(run: ExtractSave['run']): void {
   }
   huntBeat = beat
   const prevHp = lastEar?.hp
-  const cues = cuesFromDelta(deltaFromSnaps(lastEar, earOf(run)))
-  lastEar = earOf(run)
+  const ear=earOf(run)
+  const cues = cuesFromDelta(deltaFromSnaps(lastEar,ear))
+  lastEar = ear
   const from = lastFloat ? run.floats.lastIndexOf(lastFloat)+1 : 0
   for (let i=from;i<run.floats.length;i++) {
     const line=run.floats[i]!
@@ -1181,6 +1184,11 @@ function hear(run: ExtractSave['run']): void {
     if (cue === 'fuse.tick' || cue === 'barrel.boom') continue
     if (cue === 'boss.die') {
       playBossFinale(run.depth || 1, pref)
+      continue
+    }
+    if (cue==='player.step') {
+      const foot=(ear.footfall??0)%2 ? 1 : -1
+      playCue(cue,pref,undefined,undefined,foot*0.14,run.depth)
       continue
     }
     const threat = cue === 'foe.wind' ? nearby.find(f=>f.wind>0) : undefined
