@@ -32,16 +32,22 @@
     <meta name="twitter:image" content="https://squeekextract.xyz/press/og.png" />
     <meta name="twitter:image:alt" content="Squeek title, the hamster, and a mine depth" />
     <title>Squeek: Extraction Survival</title>
-    <script type="module" crossorigin src="./assets/main-EkwaPUVR.js"></script>
+    <script type="module" crossorigin src="./assets/main-B9YGRarE.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
+    <link rel="modulepreload" crossorigin href="./assets/three.module-AyWwLwQ3.js">
     <link rel="modulepreload" crossorigin href="./assets/wheel-BKW0ZpM6.js">
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-DclECHGd.js">
-    <link rel="stylesheet" crossorigin href="./assets/main-0lhWCCn9.css">
+    <link rel="stylesheet" crossorigin href="./assets/main-xTZhXAww.css">
   </head>
   <body data-drive="normal" class="title">
     <div id="bootSplash" role="status">Squeek</div>
     <section id="title">
       <canvas id="titleView" data-i18n-aria="title.aria" aria-label="Squeek: Extraction Survival. Tap to start."></canvas>
+      <div class="wordmark">
+        <h1>SQUEEK</h1>
+        <span>EXTRACT</span>
+        <button type="button" id="enterMine">▶</button>
+      </div>
       <p id="titlePurse" class="purse title-purse"><i class="coin" aria-hidden="true"></i><b id="titlePurseNum">0</b></p>
       <button id="titleFull" type="button" data-i18n="title.full">Full screen</button>
       <div id="titleLang" class="lang-toggle" role="group">
@@ -60,7 +66,8 @@
           <span aria-hidden="true">|</span>
           <button type="button" data-set-lang="en">EN</button>
         </div>
-        <div id="onlineBox" hidden>
+        <details id="onlineBox" hidden>
+          <summary data-i18n="base.account">Account &amp; ranks</summary>
           <p id="onlineStatus"></p>
           <p id="onlineSign" class="tip" data-i18n="online.sign">Sign in with a signature. No transaction is sent.</p>
           <div class="row">
@@ -75,7 +82,7 @@
           <div class="row">
             <button id="openBoard" type="button" data-i18n="online.ranks">Ranks</button>
           </div>
-        </div>
+        </details>
         <p id="stashTotal" class="stash-total"><span data-i18n="base.stashTotal">Stash value</span> <b id="stashTotalNum">0</b></p>
         <p id="purse" class="purse"><i class="coin" aria-hidden="true"></i><b id="purseNum">0</b><span id="coinPop"></span></p>
         <div id="loadout">
@@ -155,6 +162,14 @@
         <p id="zoneText" hidden>Base</p>
         <button id="gear" type="button" data-i18n="hud.settings" data-i18n-aria="hud.settings">Settings</button>
       </div>
+      <dialog id="descent" aria-labelledby="nextBoss">
+        <h2 id="nextBoss"></h2><p id="wager"></p><p id="reward"></p>
+        <form method="dialog">
+          <button value="stay" autofocus data-i18n="risk.stay">Seek exit</button>
+          <button value="deeper" data-i18n="stairs.down">Down</button>
+        </form>
+      </dialog>
+      <p id="lootRisk"></p>
       <p id="channel" hidden></p>
       <div id="floorCue" hidden>
         <div>
@@ -168,6 +183,7 @@
       <p id="note" hidden></p>
       <canvas id="minimap" width="124" height="148" data-i18n-aria="map.aria" aria-label="Delve map. Tap to enlarge."></canvas>
       <div id="shortcuts">
+        <button id="turn" type="button" data-i18n="hud.turn">Camera</button>
         <button id="openBag" type="button" data-i18n="hud.bagBtn">Bag</button>
         <button id="openShop" type="button" data-i18n="btn.workshop">Workshop</button>
         <button id="openHome" type="button" data-i18n="hud.home">Base</button>
@@ -175,7 +191,7 @@
       <div id="moveZone" aria-hidden="true"></div>
       <div id="stickCol"><div id="stick" data-i18n-aria="move.aria" aria-label="Move"><div id="knob"></div></div></div>
       <div id="stage">
-        <canvas id="view" width="390" height="520" data-i18n-aria="view.aria" aria-label="Squeek delve, top-down"></canvas>
+        <canvas id="view" width="390" height="520" data-i18n-aria="view.aria" aria-label="Squeek delve, third person"></canvas>
       </div>
       <div id="slots">
         <button id="slotSword" class="slot on" type="button" data-i18n="hud.sword">Sword</button>
@@ -209,6 +225,7 @@
               <span aria-hidden="true">|</span>
               <button type="button" data-set-lang="en">EN</button>
             </div>
+            <label class="mix"><span data-i18n="settings.saver">Battery saver</span><input id="powerSave" type="checkbox" /></label>
             <p class="tip" data-i18n="settings.tip">For a full screen on iPhone: Share → Add to Home Screen.</p>
             <label class="mix"><span data-i18n="settings.music">Music</span><input id="musicVol" type="range" min="0" max="100" value="35" /></label>
             <label class="mix"><span data-i18n="settings.sfx">Effects</span><input id="sfxVol" type="range" min="0" max="100" value="70" /></label>
