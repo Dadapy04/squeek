@@ -109,3 +109,26 @@
 }
 #field #actions #soul::before { content:'✧'; display:block; font-size:25px; line-height:22px }
 #field #actions #soul:disabled { filter:grayscale(0.85) }
+
+#field #lootRisk { max-width:34vw }
+#result #resultPanel { overflow:auto; scrollbar-width:thin }
+#result #resultLoot { background:#0613218f; border:1px solid #455865; border-radius:10px; min-height:76px }
+#result #resultLoot.lost { border-color:#903f3f }
+#result #resultLoot .loot { background-color:#112535; border-radius:7px }
+#resultRank { font-size:13px; line-height:1.25 }
+#resultValue { line-height:1.4; font-size:14px }
+@media(orientation:landscape) and (min-width:700px) {
+  #result #resultPanel {
+    height:auto; margin:auto; gap:8px 20px;
+    grid-template-rows:auto auto auto auto;
+    grid-template-areas:"summary loot" "value loot" "rank rank" "button button";
+  }
+  #result #resultLoot { max-height:43dvh; margin:0 }
+  #result #resultTitle { font-size:21px }
+  #result #resultBody { margin-bottom:0; font-size:14px }
+  #result #resultRank { grid-area:rank; white-space:normal; margin:0 }
+  #result #again { margin:0; min-height:44px; height:44px }
+}
+@media(max-width:710px) {
+  #field #lootRisk { font-size:11px; max-width:37vw }
+}

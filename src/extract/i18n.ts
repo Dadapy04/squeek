@@ -278,6 +278,7 @@ export const DICT = {
   'risk.chased': { id: 'DIBURU', en: 'HUNTED' },
   'risk.offer': { id: 'Ambil → diburu dalam {n} dtk', en: 'Take → hunted in {n}s' },
   'risk.clutch': { id: 'Nyaris! Pemburu tertegun', en: 'Close call! Hunter stunned' },
+  'risk.goal': { id: 'Target pulang · {n}', en: 'Haul target · {n}' },
   'risk.value': { id: 'Taruhan loot · {n}', en: 'Loot at risk · {n}' },
   'risk.lost': { id: 'Jarahan hilang · {n} koin', en: 'Loot lost · {n} coins' },
   'stairs.down': { id: 'TURUN', en: 'DOWN' },

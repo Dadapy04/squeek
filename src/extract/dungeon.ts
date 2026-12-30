@@ -625,10 +625,10 @@ export function shiftOffDoor(room: RoomNode, x: number, y: number): { x: number;
 }
 
 /** First doorway on the shortest walk to an extract or fast room. */
-export function nextExitDoor(chart: FloorChart, roomId: string): { dir: Dir; to: string } | null {
+export function nextExitDoor(chart: FloorChart, roomId: string, allowed?: (room:RoomNode,door:DoorLink)=>boolean): { dir: Dir; to: string } | null {
   const here = roomAt(chart, roomId)
   if (!here || here.role === 'extract' || here.role === 'fast') return null
-  const goal = new Set(chart.rooms.filter((room) => room.role === 'extract' || room.role === 'fast').map((room) => room.id))
+  const goal = new Set(chart.rooms.filter((room) => room.role === 'extract' || room.role === 'fast' || (allowed && room.role==='start')).map((room) => room.id))
   if (goal.size === 0) return null
   const prev = new Map<string, { from: string; dir: Dir } | null>([[roomId, null]])
   const queue = [roomId]
@@ -642,7 +642,7 @@ export function nextExitDoor(chart: FloorChart, roomId: string): { dir: Dir; to:
     const room = roomAt(chart, id)
     if (!room) continue
     for (const door of room.doors) {
-      if (prev.has(door.to)) continue
+      if (prev.has(door.to) || (allowed && !allowed(room,door))) continue
       prev.set(door.to, { from: id, dir: door.dir })
       queue.push(door.to)
     }

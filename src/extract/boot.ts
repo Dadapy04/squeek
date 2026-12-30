@@ -1,3 +1,4 @@
+import { targets, wayfinder } from './wayfinder.ts'
 import { QualityGovernor, deviceLimit, readQuality } from './world/quality.ts'
 import { expedition } from './world/scene.ts'
 import { orbit, relativeMove } from './world/camera.ts'
@@ -175,7 +176,8 @@ let bringShield = false
 let stashFocus: { kind: ItemKind; coins?: number; spearId?: string; bladeId?: string; box?: boolean; shield?: boolean } | null = null
 let outcome: 'extracted' | 'dead' | null = null
 type ResultRow = { kind: string; name: string; n: number; value: number; rarity?: CoinRarity; brought: boolean; live?: ItemKind; spear?: Spear }
-let lastResult: { kind: 'extracted' | 'dead'; rows: ResultRow[]; gained: number } | null = null
+const towardExit = wayfinder()
+let lastResult: { depth:number; kind: 'extracted' | 'dead'; rows: ResultRow[]; gained: number } | null = null
 const wheel = createWheelSession()
 
 settleLoaded()
@@ -1594,7 +1596,7 @@ function finish(kind: 'extracted' | 'dead'): void {
     }
   } else killRun(save)
   outcome = kind
-  lastResult = { kind, rows: carried, gained }
+  lastResult = { kind, rows: carried, gained, depth }
   writeExtract(storage, save)
   paintResult(kind, carried, gained, kind === 'extracted' ? guestExtractNote() : deathNote())
 }
@@ -1608,7 +1610,7 @@ async function finishWallet(kind: 'extracted' | 'dead', report: ReturnType<typeo
     return
   }
   outcome = kind
-  lastResult = { kind, rows: carried, gained }
+  lastResult = { kind, rows: carried, gained, depth }
   paintResult(kind, carried, gained, notice.message)
   renderBase()
 }
@@ -1651,6 +1653,8 @@ function paintResult(kind: 'extracted' | 'dead', carried: ResultRow[], gained: n
   })
   const fresh = Number.isFinite(gained) ? gained : 0
   value.textContent = kind === 'extracted' ? t('result.fresh', { n: fresh }) : t('risk.lost', { n: carried.reduce((sum, row) => sum + (row.brought ? 0 : row.value), 0) })
+  const target = targets[(lastResult?.depth??1)-1]!
+  if (kind==='extracted' && gained>=target) value.textContent+=' · ✓ '+t('risk.goal',{n:target})
   const rankEl = document.querySelector<HTMLElement>('#resultRank')
   if (rankEl) {
     rankEl.textContent = rank
@@ -1872,7 +1876,10 @@ function paint(): void {
     : prize && !bagFull(run) && !run.slain.includes(HUNTER) && delay < (run.hunt ?? Infinity)
       ? t('risk.offer', { n: Math.ceil(delay) })
       : hunting ? t('risk.timer', { n: Math.ceil(run.hunt!) }) : ''
-  putText('#lootRisk', t('risk.value', { n: risk }) + (warning ? '\n' + warning : ''))
+  const dir = risk>0 ? towardExit(run,active3d?camera.yaw:0) : ''
+  const goal = targets[(run.depth||1)-1]!
+  const mission = (risk>=goal?'✓ ':'◇ ')+t('risk.goal',{n:goal})
+  putText('#lootRisk',t('risk.value',{n:risk})+(dir?'   '+dir+' '+t('result.extract'):'')+'\n'+(warning||mission))
   document.querySelector('#lootRisk')!.classList.toggle('danger', hunting)
   const shrine = soulNear(run)
   const claim = document.querySelector<HTMLButtonElement>('#claim')!
