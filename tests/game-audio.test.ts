@@ -163,3 +163,11 @@ describe('sound hooks', () => {
     expect(allowSound('player.step', 100, last)).toBe(false)
   })
 })
+
+it('does not repeat contact or heartbeat cues on intermediate display frames',()=>{
+  const contact={...blank,stepping:true,footfall:2,low:true,pulse:3}
+  expect(deltaFromSnaps(contact,contact)).toEqual({})
+  expect(deltaFromSnaps(contact,{...contact,footfall:3})).toEqual({step:true})
+  expect(deltaFromSnaps(contact,{...contact,pulse:4})).toEqual({heart:true})
+  expect(deltaFromSnaps(contact,{...contact,low:false,pulse:4})).toEqual({})
+})

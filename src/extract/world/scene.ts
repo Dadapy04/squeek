@@ -6,7 +6,7 @@ import { Batch } from './batch.ts'
 import { knight, monster } from './actors.ts'
 import { encounters, attackZone } from './encounters.ts'
 import { cavern, palette } from './cavern.ts'
-import { foeView, HUNTER, type Run } from '../sim.ts'
+import { HP_MAX, foeView, HUNTER, type Run } from '../sim.ts'
 import { t } from '../i18n.ts'
 import { doorPad, roomAt } from '../dungeon.ts'
 
@@ -303,10 +303,12 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
         ctx.restore()
       }
     }
-    if(r.hurt || r.hp<32) {
+    if(r.hurt || r.hp<HP_MAX*0.35) {
       const edge=ctx.createRadialGradient(w/2,h/2,h*0.25,w/2,h/2,Math.hypot(w,h)*0.53)
       edge.addColorStop(0,'transparent')
-      edge.addColorStop(1,r.hurt?'#e11919a8':'#a90d1b77')
+      const beat=time%0.84
+      const pulse=reduced.matches?0:Math.max(0,1-beat*7,0.66-Math.abs(beat-0.16)*7)
+      edge.addColorStop(1,r.hurt?'#e11919a8':'rgba(169,13,27,'+(0.34+pulse*0.19)+')')
       ctx.fillStyle=edge
       ctx.fillRect(0,0,w,h)
     }
