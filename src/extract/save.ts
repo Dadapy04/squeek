@@ -241,6 +241,7 @@ function runOf(value: unknown): Run | null {
     bag,
     opened: strings(raw.opened),
     slain: strings(raw.slain),
+    hunt: typeof raw.hunt === 'number' ? Math.min(18, Math.max(0, num(raw.hunt))) : undefined,
     drops: drops(raw.drops),
     foes: foesOf(raw.foes, strings(raw.slain), Math.max(1, Math.min(DEPTH_CAP, Math.floor(num(raw.depth)) || 1)), Math.floor(num(raw.seed)) || 1),
     channel: clamp(raw.channel, 3),
@@ -310,7 +311,7 @@ function foesOf(value: unknown, slain: string[], depth: number, seed: number): F
     return { ...spot, x: kept.x, y: kept.y, hp: kept.hp, aim: kept.aim, pattern: kept.pattern }
   })
   for (const foe of parsed) {
-    if (foe.zone !== 'kamar' || source.some((spot) => spot.id === foe.id)) continue
+    if ((foe.zone !== 'kamar' && foe.id !== 'pursuer') || source.some((spot) => spot.id === foe.id)) continue
     source.push(foe)
   }
   return source.map((foe) => ({ ...foe, hp: slain.includes(foe.id) ? 0 : foe.hp, wind: 0, dash: 0, bolt: null, flash: 0, cd: 0.4 }))
@@ -363,6 +364,8 @@ function cratesOf(value: unknown): Crate[] {
     const crate: Crate = { id, zone: zone as ZoneId, x: num((row as { x?: unknown }).x), y: num((row as { y?: unknown }).y), loot }
     const spear = asSpear((row as { spear?: unknown }).spear)
     if (spear) crate.spear = spear
+    const blade = asBlade((row as { blade?: unknown }).blade)
+    if (blade) crate.blade = blade
     list.push(crate)
   }
   return list

@@ -102,6 +102,8 @@ export type ClaimResult = 'ok' | 'missing' | 'hover' | 'taken' | 'full' | 'far'
 export const PICKUP_RADIUS = 16
 
 export interface Run {
+  hunt?: number
+  escapeFlash?: number
   zone: ZoneId
   x: number
   y: number
@@ -1438,6 +1440,7 @@ function slayFoe(run: Run, foe: Foe): void {
   if (run.slain.includes(foe.id)) return
   foe.hp = 0
   run.slain.push(foe.id)
+  if (foe.id === HUNTER) return
   if (foe.kind === 'boss') {
     spawnBossChest(run, foe)
     if (!run.bossFinaleUsed) {
@@ -1659,6 +1662,7 @@ export function step(run: Run, input: Input, dt: number): StepResult {
   tickSoul(run, h, input.soul === true)
   announceBoss(run)
 
+  tickHunt(run, h)
   tickFoes(run, h)
   const inside = standingInExtract(run)
   if (inside && run.hurt <= 0) run.channel = Math.min(EXTRACT_TIME, run.channel + h)
@@ -2242,6 +2246,68 @@ function resolveSpecial(run: Run, foe: Foe): void {
   foe.cd = foe.kind === 'swarm' ? 0.7 : foe.kind === 'crusher' ? 1.6 : 1.15
 }
 
+export const HUNTER = 'pursuer'
+
+/** Seconds from acquiring unprotected loot, measured in simulation time. */
+export function huntDelay(depth: number, value: number): number {
+  const tier = value >= 60 ? 4 : value >= 36 ? 10 : value >= 18 ? 18 : Infinity
+  return Math.max(2, tier - (depth - 1) * (tier === 4 ? 0.35 : 1))
+}
+
+function tickHunt(r: Run, dt: number): void {
+  r.escapeFlash = Math.max(0, (r.escapeFlash ?? 0) - dt)
+  if (r.slain.includes(HUNTER)) { r.hunt = undefined; return }
+  let f = r.foes.find(u => u.id === HUNTER)
+  if (!f) {
+    const delay = huntDelay(r.depth, lootAtRisk(r))
+    if (!Number.isFinite(delay)) {
+      if (r.hunt != null) r.hunt = Math.min(18, r.hunt + dt)
+      return
+    }
+    r.hunt = Math.max(0, Math.min(r.hunt ?? delay, delay) - dt)
+    if (r.hunt > 0) return
+    const hp = 32 + r.depth * 8
+    f = { id:HUNTER, kind:'brute', zone:r.zone, x:0,y:0, hp, maxHp:hp, wind:0, aim:0, cd:0, bolt:null, flash:0, dash:0, pattern:0 }
+    r.foes.push(f)
+  } else if (f.zone === r.zone && f.room === r.roomId) return
+
+  // Enter from the open side, never land a cross-room strike.
+  f.zone = r.zone
+  f.room = r.roomId
+  f.x = r.x
+  f.y = r.y + (r.y > 0 ? -65 : 65)
+  f.wind = 0
+  f.cd = 0.5
+}
+
+function pursue(r: Run, f: Foe, dt: number): void {
+  if (f.stun) { f.stun = Math.max(0, f.stun - dt); return }
+  const dx = r.x - f.x, dy = r.y - f.y
+  const distance = Math.hypot(dx,dy)
+  const angle = Math.atan2(dy,dx)
+  if (f.wind > 0) {
+    f.wind = Math.max(0, f.wind - dt)
+    if (f.wind > 0) return
+    f.cd = 1.1
+    if (distance > 48 || Math.cos(angle - f.aim) < 0.4) return
+    const hp = r.hp
+    hurtPlayer(r, 12 + r.depth * 3, f.x, f.y)
+    if (hp === r.hp && (hp <= HP_MAX / 4 || r.channel > EXTRACT_TIME - 1)) {
+      f.stun = 2.6
+      r.escapeFlash = 2
+    }
+    return
+  }
+  f.aim = angle
+  f.cd = Math.max(0, f.cd - dt)
+  if (distance > 24) {
+    const stride = (86 + r.depth * 4) * dt
+    f.x += Math.cos(angle) * stride
+    f.y += Math.sin(angle) * stride
+  }
+  if (!f.cd && distance < 34) f.wind = 0.77 - r.depth * 0.04
+}
+
 function tickFoes(run: Run, h: number): void {
   for (const foe of run.foes) {
     foe.flash = Math.max(0, foe.flash - h)
@@ -2265,6 +2331,7 @@ function tickFoes(run: Run, h: number): void {
     }
     if (run.slain.includes(foe.id) || foe.hp <= 0 || foe.zone !== run.zone) continue
     if (run.zone === 'kamar' && foe.room && foe.room !== run.roomId) continue
+    if (foe.id === HUNTER) { pursue(run, foe, h); continue }
     if ((foe.heard ?? 0) > 0) {
       foe.heard = Math.max(0, (foe.heard ?? 0) - h)
       const hx = run.x - foe.x
@@ -2531,7 +2598,7 @@ function burstFoes(run: Run, room: RoomNode, count: number, tag: string): void {
 }
 
 function roomClear(run: Run, roomId: string): boolean {
-  return run.foes.every((foe) => foe.room !== roomId || foe.hp <= 0 || run.slain.includes(foe.id))
+  return run.foes.every((foe) => foe.id === HUNTER || foe.room !== roomId || foe.hp <= 0 || run.slain.includes(foe.id))
 }
 
 function tickEvent(run: Run, room: RoomNode): void {
@@ -3083,6 +3150,7 @@ export function descendFloor(run: Run): boolean {
   run.y = 70
   run.facing = Math.PI / 2
   run.seed = (run.seed || 1) + next * 13
+  run.hunt = undefined
   run.foes = spawnRoster(next, run.seed)
   run.slain = []
   run.opened = []
@@ -3104,6 +3172,7 @@ export function warpFloor(run: Run, depth: number): void {
   const level = Math.max(1, Math.min(DEPTH_CAP, Math.floor(depth) || 1))
   run.depth = level
   run.seed = (run.seed || 1) + level * 13
+  run.hunt = undefined
   run.foes = spawnRoster(level, run.seed)
   run.slain = []
   run.opened = []
