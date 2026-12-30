@@ -98,6 +98,13 @@ export class Batch {
     mesh.setMatrixAt(mesh.count, this.part.matrix.premultiply(this.root.matrix))
     mesh.setColorAt(mesh.count++,this.color.setHex(tint))
   }
+  // Local joint endpoints. The cylinder's long axis is +Y.
+  link(tint:number, x:number,y:number,z:number, u:number,v:number,w:number, diameter:number) {
+    const dx=u-x,dy=v-y,dz=w-z
+    const yz=Math.hypot(dy,dz)
+    this.add('rod',tint,(x+u)/2,(y+v)/2,(z+w)/2,diameter,Math.hypot(dx,yz),diameter,
+      -Math.atan2(dx,yz),Math.atan2(dz,dy))
+  }
   finish() {
     for (const m of this.meshes.values()) {
       m.visible = m.count > 0

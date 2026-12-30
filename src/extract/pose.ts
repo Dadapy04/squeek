@@ -7,6 +7,7 @@ export interface HeroPose {
   gait: number
   stepping: boolean
   swing: number
+  backhand?: boolean
   sword: boolean
   shield: number | null
   blocking: boolean
@@ -157,7 +158,7 @@ export function drawHero(ctx: Pen, footX: number, footY: number, scale: number, 
   const thrust = pose.weapon === 'spear'
   const elapsed = pose.swing > 0 ? (thrust ? SPEAR_TOTAL : SWING_TOTAL) - pose.swing : 0
   const rite = pose.rite ?? 0
-  const aim = rite > 0 ? -Math.PI / 2 : pose.swing > 0 && !thrust ? shownSwordAim(pose.facing, pose.swing, dir) : raisedAim(dir)
+  const aim = rite > 0 ? -Math.PI / 2 : pose.swing > 0 && !thrust ? shownSwordAim(pose.facing, pose.swing, dir, pose.backhand) : raisedAim(dir)
   const bobWeapon = bob - rite * 14
   const active = !thrust && pose.swing > 0 && elapsed >= SWING_WIND && elapsed <= SWING_WIND + SWING_ACTIVE
   const broken = pose.breakFx ?? 0
@@ -257,19 +258,20 @@ function raisedAim(dir: Dir): number {
   return -Math.PI / 2 + (dir === 'w' ? -0.48 : 0.48)
 }
 
-function shownSwordAim(facing: number, swing: number, dir: Dir): number {
+function shownSwordAim(facing: number, swing: number, dir: Dir, backhand = false): number {
+  const side = backhand ? -1 : 1
   const rest = raisedAim(dir)
   const elapsed = SWING_TOTAL - swing
   if (elapsed < SWING_WIND) {
     const k = smoothStep(elapsed / SWING_WIND)
-    return lerpAngle(rest, facing + bladeOffset(SWING_WIND), k)
+    return lerpAngle(rest, facing + side * bladeOffset(SWING_WIND), k)
   }
   if (elapsed >= SWING_WIND + SWING_ACTIVE) {
     const span = Math.max(0.01, SWING_TOTAL - SWING_WIND - SWING_ACTIVE)
     const k = smoothStep(Math.min(1, (elapsed - SWING_WIND - SWING_ACTIVE) / span))
-    return lerpAngle(facing + Math.PI / 2, rest, k)
+    return lerpAngle(facing + side * Math.PI / 2, rest, k)
   }
-  return swordAim(facing, swing)
+  return swordAim(facing, swing, backhand)
 }
 
 function smoothStep(t: number): number {

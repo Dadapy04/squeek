@@ -124,6 +124,8 @@ export interface Run {
   attackCd: number
   swing: number
   swingHit: string[]
+  lastSlash?: number
+  backhand?: boolean
   gait: number
   cape: number
   age: number
@@ -1264,13 +1266,14 @@ function smooth(t: number): number {
   return x * x * (3 - 2 * x)
 }
 
-export function swordAim(facing: number, swingRemaining: number): number {
+export function swordAim(facing: number, swingRemaining: number, backhand = false): number {
   if (swingRemaining <= 0) return IDLE_AIM
+  const side = backhand ? -1 : 1
   const elapsed = SWING_TOTAL - swingRemaining
-  if (elapsed < SWING_WIND) return lerpAngle(IDLE_AIM, facing + bladeOffset(SWING_WIND), smooth(elapsed / SWING_WIND))
-  if (elapsed < SWING_WIND + SWING_ACTIVE) return facing + bladeOffset(elapsed)
+  if (elapsed < SWING_WIND) return lerpAngle(IDLE_AIM, facing + side * bladeOffset(SWING_WIND), smooth(elapsed / SWING_WIND))
+  if (elapsed < SWING_WIND + SWING_ACTIVE) return facing + side * bladeOffset(elapsed)
   const k = smooth((elapsed - SWING_WIND - SWING_ACTIVE) / (SWING_TOTAL - SWING_WIND - SWING_ACTIVE))
-  return lerpAngle(facing + Math.PI / 2, IDLE_AIM, k)
+  return lerpAngle(facing + side * Math.PI / 2, IDLE_AIM, k)
 }
 
 function lerpAngle(from: number, to: number, t: number): number {
@@ -1289,10 +1292,10 @@ export function blockArcCenter(facing: number): number {
 }
 
 function connectSwing(run: Run, from: number, to: number): void {
-  const a0 = bladeOffset(from)
-  const a1 = bladeOffset(to)
-  const active = to > SWING_WIND && from < SWING_WIND + SWING_ACTIVE
-  if (!active) return
+  if (to <= SWING_WIND || from >= SWING_WIND + SWING_ACTIVE) return
+  const side = run.backhand ? -1 : 1
+  const a0 = side * bladeOffset(Math.max(SWING_WIND,from))
+  const a1 = side * bladeOffset(Math.min(SWING_WIND+SWING_ACTIVE,to))
   const lo = Math.min(a0, a1) - 0.18
   const hi = Math.max(a0, a1) + 0.18
   for (const foe of run.foes) {
@@ -1302,7 +1305,10 @@ function connectSwing(run: Run, from: number, to: number): void {
     const dist = bodyDist(foe, dx, dy)
     if (dist > SWING_REACH) continue
     const sample = Math.atan2(Math.sin(Math.atan2(dy, dx) - run.facing), Math.cos(Math.atan2(dy, dx) - run.facing))
-    const inArc = dist <= 8 ? Math.abs(sample) <= Math.PI / 2 || dist < 1 : sample >= lo && sample <= hi && Math.abs(sample) <= Math.PI / 2 + 0.05
+    // A blade can contact either edge of a boss before reaching its center.
+    const radius=foe.kind==='boss' ? (isKelabang(foe)?BOSS_RADIUS:16) : 0
+    const span=radius ? Math.asin(radius/Math.max(radius,Math.hypot(dx,dy))) : 0
+    const inArc = dist <= 8 ? Math.abs(sample) <= Math.PI / 2 || dist < 1 : sample >= lo-span && sample <= hi+span && Math.abs(sample) <= Math.PI / 2 + 0.05
     if (!inArc) continue
     const hit = landHit(run, foe, strikeDamage(run))
     run.swingHit.push(foe.id)
@@ -1524,6 +1530,9 @@ export function trySwing(run: Run): boolean {
   if (!(run.attackCd <= 0 && armed && run.stam >= 10 && run.swing <= 0 && !casting)) return false
   run.stam -= run.spear ? 8 : 10
   run.attackCd = run.spear ? 0.4 : 0.5
+  const gap = run.age - (run.lastSlash ?? -Infinity)
+  run.backhand = !run.spear && gap > 0 && gap <= 0.95 && !run.backhand
+  run.lastSlash = run.spear ? undefined : run.age
   run.swing = run.spear ? SPEAR_TOTAL : SWING_TOTAL
   run.swingHit = []
   if (run.spear?.perks.includes('lunge')) {
@@ -1631,7 +1640,8 @@ export function step(run: Run, input: Input, dt: number): StepResult {
     if (run.stam <= 1) run.exhausted = true
   }
   if (len > 0.15 && run.dodge <= 0 && !casting) {
-    run.facing = Math.atan2(input.moveY, input.moveX)
+    // Allow footwork through a committed stroke without reversing the hit arc.
+    if (run.swing <= 0) run.facing = Math.atan2(input.moveY, input.moveX)
     const speed = (run.sprinting ? 120 : 92) * Math.min(1, len) * (isSlowed(run) ? 0.45 : 1)
     run.x += (input.moveX / len) * speed * h
     run.y += (input.moveY / len) * speed * h
@@ -3180,6 +3190,8 @@ export function descendFloor(run: Run): boolean {
   run.bossTold = false
   run.banner = undefined
   run.swing = 0
+  run.lastSlash = undefined
+  run.backhand = false
   run.swingHit = []
   run.floorCue = 1.8
   ensureChart(run)

@@ -1,17 +1,24 @@
 import { Batch } from './batch.ts'
-import { HUNTER, SWING_TOTAL, syncCentipede, type Foe, type Run } from '../sim.ts'
-import { SPEAR_TOTAL } from '../spear.ts'
+import { HUNTER, SWING_TOTAL, SWING_WIND, SWING_ACTIVE, syncCentipede, type Foe, type Run } from '../sim.ts'
+import { cut, foot, thrust } from './motion.ts'
 
 const iron=0x374359, trim=0xffc457, hide=0x663829, scarf=0xcc2e28, steel=0xc8dfed
 const pi=Math.PI
-type KnightPose = Pick<Run, 'age'|'stepping'|'gait'|'hurt'|'swing'|'spear'|'sword'|'blade'|'shield'|'blocking'|'dodge'|'x'|'y'|'soul'>
-export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean) {
+type KnightPose = Pick<Run, 'age'|'stepping'|'gait'|'hurt'|'swing'|'spear'|'sword'|'blade'|'shield'|'blocking'|'dodge'|'x'|'y'|'soul'|'backhand'>
+export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, stride=0, guard=0) {
   const t = reduce ? 0 : r.age
-  const pace = r.stepping ? Math.sin(r.gait*1.23) : 0
-  const bob = reduce ? 0 : Math.abs(pace)*0.54+Math.sin(t*3)*0.14
+  const pace = Math.sin(phase)*stride
+  const elapsed = SWING_TOTAL-r.swing
+  const pose = r.spear ? thrust(r.swing) : cut(elapsed,!!r.backhand)
+  const dodge = Math.sin(pi*r.dodge/0.26)
+  const recoil = reduce ? 0 : Math.sin(pi*r.hurt/0.18)
+  const bob = reduce ? 0 : 0.52*stride*Math.cos(2*phase)+Math.sin(t*3)*0.14
+    -1.8*dodge-0.86*pose.contact-0.8*guard
+  const lean = 0.087*stride+0.36*dodge+0.09*pose.contact-0.12*recoil
+  const twist = pose.turn - 0.115*pace + 0.22*guard
+  const weight = pose.shift - 1.6*recoil
+  const ox=r.x+Math.sin(yaw)*weight, oz=r.y+Math.cos(yaw)*weight
   const fur = r.hurt > 0 ? 0xff6a52 : 0xe6963b
-  const progress = r.swing > 0 ? 1-r.swing/(r.spear?SPEAR_TOTAL:SWING_TOTAL) : 0
-  const swing = Math.sin(progress*pi)
   b.at(r.x,r.y,yaw)
   b.add('shade',0x010309,0,0.26,-1,42,1,30)
   b.add('shade',0x010309,3,0.24,2,24,1,20)
@@ -19,7 +26,19 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean) {
     b.add('loop',0x8fffea,0,1,0,38,1,38)
     for(let i=0;i<10;i++) b.add('fire',0x85fffa,Math.cos(i+t*4)*14,2+i*2,Math.sin(i+t*4)*14,2,5,2)
   }
-  b.at(r.x,r.y,yaw,bob,1,r.dodge>0?0.44:r.stepping?0.1:0)
+  for (const j of [-1,1]) {
+    const step=foot(phase,j,stride)
+    const z=step.z-j*(1+pose.contact*3+dodge*3)
+    const ankle=2+step.lift
+    const knee=2.4+z*0.55+step.lift*0.62+weight*0.5
+    const hip=3.5*j
+    b.link(iron,hip,9+bob,weight,hip,5.5,knee,4.7)
+    b.link(hide,hip,5.5,knee,hip,ankle,z,4.6)
+    b.add('metal',iron,hip,5.3,knee,5.1,4.2,5.6)
+    b.add('pack',hide,hip,ankle,z+0.7,5.4,3.5,7.4,0,step.pitch)
+    b.add('pack',0x211c22,hip,ankle-1.25,z+0.7,5.5,1.3,7.6,0,step.pitch)
+  }
+  b.at(ox,oz,yaw+twist,bob,1,lean)
   b.add('oval',iron,0,11,0,14,15,10)
   b.add('rod',hide,0,9,0,15,2,11)
   b.add('block',trim,0,9,5.3,4,3,1)
@@ -45,20 +64,17 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean) {
     b.add('fire',0xffffff,4.9*j,23,7.8,0.9,1,0.8)
     b.add('metal',steel,7*j,14,0,7,6,8)
     b.add('rod',trim,7*j,13,0,7.5,1,8)
-    b.add('oval',hide,j*8,10,-pace*j*2.4+2,5,7,5)
-    b.add('rod',iron,3.7*j,5,pace*j*2,5,7,5,0,pace*j*0.6)
-    b.add('oval',hide,3.7*j,2+Math.max(0,pace*j)*2,1+pace*j*4,6,5,8)
   }
   // Split trailing scarf, riveted explorer pack and bedroll.
   b.add('rod',scarf,0,16.3,0,17,4,15)
   for(const j of [-1,1]) {
     // Tapered cape segments share a hem, with small gait-driven offsets.
-    let y=15, z=-5
+    let y=15, z=-5-0.8*stride
     for (let i=0;i<4;i++) {
-      const a=0.23+i*0.15 + (reduce?0:(0.1*pace+0.06*Math.sin(4*t+i))*i/3)
+      const a=0.23+i*0.15+stride*0.21+pose.contact*0.22+j*0.12*twist + (reduce?0:(0.1*pace+0.06*Math.sin(4*t+i))*i/3)
       const cy=Math.cos(a)*1.78, cz=Math.sin(a)*1.78
       const width=6.5+i*0.93
-      b.add('block',i%2?0xb22c2a:0xa32224,j*width*0.535,y-cy,z-cz,width,4.15,0.9,0,a)
+      b.add('pack',i%2?0xb22c2a:0xa32224,j*width*0.535,y-cy,z-cz,width+0.4,4.15,1.1,0,a)
       b.add('block',trim,j*width,y-cy,z-cz,0.4,4,1,0,a)
       y-=2*cy
       z-=2*cz
@@ -79,25 +95,51 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean) {
   b.add('fire',0xffd686,6.3,10,-12,2,3,2)
   b.add('halo',0xffac39,6.3,10,-13,10,10,1,0,0,pi)
   for(const j of [-1,1]) b.add('rod',hide,j*4,17,-8,4.4,1,4.4,pi/2)
+  // Keep the hand on the grip. Resolve elbows in actor space independently of chest yaw.
+  const carry=pace*(1-pose.engaged)
+  const handY=pose.gripY+bob
+  const handZ=pose.gripZ-2.3*carry
+  const offX=9-7*guard, offZ=4+8*guard+2.6*carry
+  b.at(ox,oz,yaw)
+  for (const j of [-1,1]) {
+    const x=j<0?pose.gripX:offX, y=j<0?handY:10+bob+2*guard, z=j<0?handZ:offZ
+    const sx=7*j*Math.cos(twist), sz=14*lean-7*j*Math.sin(twist)
+    const ex=(sx+x)/2+2*j, ey=(14+bob+y)/2-2.4, ez=(sz+z)/2-2
+    b.link(iron,sx,14+bob,sz,ex,ey,ez,4.7)
+    b.link(hide,ex,ey,ez,x,y,z,4.1)
+    b.add('oval',hide,x,y,z,5,5,5)
+  }
   if (r.shield) {
-    const x=r.blocking?1:10, z=r.blocking?11:4
     for (const [c,size,offset] of [[trim,15,0],[iron,13,1],[trim,6,2]]) {
-      b.add('rod',c,x,11,z+offset,size,2,size,0,pi/2,r.blocking?0:0.55)
+      b.add('rod',c,offX,11+bob+2*guard,offZ+1+offset,size,2,size,0,pi/2,0.55*(1-guard))
     }
   }
   if (!(r.sword || r.blade || r.spear)) return
-  // Pivot at the paw. The thrust and slash have different travel.
-  const arm = yaw + (r.spear?-0.1:r.swing?progress*3.8-1.9:-0.82)
-  b.at(r.x-11*Math.cos(yaw)+3*Math.sin(yaw),r.y+11*Math.sin(yaw)+3*Math.cos(yaw),arm,10+bob,1,
-    r.spear?-0.24+swing*0.23:-0.88+swing*1.0)
-  const tip = r.spear?15*swing:0
-  b.add('rod',hide,0,0,tip,r.spear?1.8:2,r.spear?43:11,2,0,pi/2)
-  if (!r.spear) b.add('block',trim,0,0,5,9,2,2)
-  b.add('gem',r.blade?0xffdd69:steel,0,0,tip+(r.spear?25:14),4,2,r.spear?11:21)
-  b.add('fire',0xb4fcff,0,0.8,tip+(r.spear?25:14),1,1,r.spear?10:18)
-  if (swing>0.65 && !r.spear) for(let i=0;i<10;i++) {
-    const a=-i*0.1
-    b.add('fire',i<3?0xfff7ce:0x7eeaff,Math.sin(a)*25,0,Math.cos(a)*25,4,1.6-i*0.14,1,0,0,a)
+  const wx=ox+pose.gripX*Math.cos(yaw)+handZ*Math.sin(yaw)
+  const wz=oz-pose.gripX*Math.sin(yaw)+handZ*Math.cos(yaw)
+  b.at(wx,wz,yaw+pose.angle,handY,1,pose.pitch+carry*0.11)
+  const tip=r.spear?22*pose.contact:0
+  b.add('rod',hide,0,0,tip,r.spear?1.8:2,r.spear?53:11,2,0,pi/2)
+  if (!r.spear) {
+    b.add('pack',trim,0,0,5,10,2.2,2)
+    b.add('metal',trim,0,0,-5,3,3,3)
+    b.add('block',r.blade?trim:steel,0,0,15,3.6,1.3,19)
+    b.add('gem',steel,0,0,23,3.8,1.5,12)
+    b.add('fire',0xd9f6ff,1.7,0.4,15,0.44,0.4,19)
+  } else b.add('gem',steel,0,0,tip+29,4,2,13)
+  if (!r.spear && !reduce && elapsed>SWING_WIND && elapsed<SWING_WIND+SWING_ACTIVE+0.055) {
+    b.at(r.x,r.y,yaw)
+    // Sample the previous 55 ms of the actual tip path, including the return stroke.
+    for(let i=0;i<14;i++) {
+      const at=elapsed-i*0.004
+      if (at<SWING_WIND || at>SWING_WIND+SWING_ACTIVE) continue
+      const p=cut(at,!!r.backhand)
+      const reach=29*Math.cos(p.pitch)
+      const x=p.gripX+reach*Math.sin(p.angle), z=p.shift+p.gripZ+reach*Math.cos(p.angle)
+      const y=p.gripY+bob-29*Math.sin(p.pitch)
+      b.add('fire',i<4?0xfffcdb:r.blade?0xffb142:0x69dfff,x,y,z,7,2.3-i*0.15,2,0,0,p.angle)
+      if (i%3===0) b.add('halo',r.blade?trim:0x43aef6,x,y,z,10,8,1,0,0,-yaw)
+    }
   }
 }
 
@@ -115,8 +157,14 @@ export function monster(b:Batch,f:Foe,r:Run,accent:number,reduce:boolean,occludi
   b.at(f.x,f.y,yaw,0,scale)
   b.add('shade',0x010308,0,0.15,0,40,1,32)
   if (f.hidden) { b.add('stone',hide,0,0,0,18,8,18); return }
-  const y=wing?15+Math.sin(t*5)*3:Math.abs(Math.sin(t*7))*1.4
-  b.at(f.x,f.y,yaw,y,scale,f.stun?0.46:f.wind?-0.24:0)
+  const impact=reduce?0:Math.sin(pi*f.flash/0.14)
+  const brace=reduce?0:Math.min(1,f.wind*6)
+  const y=(wing?15+Math.sin(t*5)*3:Math.abs(Math.sin(t*7))*1.4)+1.5*impact
+  b.at(f.x,f.y,yaw,y,scale,f.stun?0.46:-0.25*brace-0.28*impact)
+  if (impact>0) for(let i=0;i<7;i++){
+    const a=i*2.4, dist=4+17*(1-f.flash/0.14)
+    b.add('fire',i%2?0xffe79a:0xff8b42,dist*Math.cos(a),12+dist*Math.sin(a),10,1.2,6*impact,1,a-pi/2)
+  }
   b.add('stone',ink,0,9,0,18,14,21)
   b.add('stone',shell,0,13,-3,19,13,19)
   for(const j of [-1,1]) {
