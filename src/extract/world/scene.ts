@@ -1,3 +1,4 @@
+import { blasts } from './blast.ts'
 import { profiles, renderSize, type Level } from './quality.ts'
 import * as T from 'three'
 import { Batch } from './batch.ts'
@@ -153,6 +154,10 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     camera.updateProjectionMatrix()
     camera.position.set(fx+dist*x,57+lift,fz+dist*z)
     camera.lookAt(fx-36*x,11,fz-36*z)
+    if (!reduced.matches && r.shake) {
+      camera.position.x+=Math.sin(time*72)*r.shake*3
+      camera.position.y+=Math.cos(time*59)*r.shake*3
+    }
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const key=[nextRoom,level,r.slain.length,r.flags?.length,(r.roomClock??0)>8,
@@ -197,6 +202,17 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
         rim.color.setHex(0xff3517)
         rim.position.set(f.x,22,f.y)
       }
+    }
+    blasts(actors,r,yaw,low,reduced.matches)
+    const core=r.soul?.center, boom=r.booms?.at(-1)
+    if (core && core.room===r.roomId && r.soul!.embers>0) {
+      rim.position.set(core.x,36,core.y)
+      rim.color.setHex(0x57fff5)
+      rim.intensity+=43000*r.soul!.embers**2
+    } else if (boom && (!boom.room || boom.room===r.roomId)) {
+      rim.position.set(boom.x,22,boom.y)
+      rim.color.setHex(0xff6a2a)
+      rim.intensity+=33000*boom.life
     }
     actors.at(0,0)
     if (profile.shadow && !r.gloom) {

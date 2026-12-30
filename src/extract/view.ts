@@ -179,6 +179,7 @@ export function drawExtract(
   drawDungeonDress(ctx, run, scale, at)
   drawThemeMotes(ctx, run.depth || 1, run.age, scale, at)
   for (const boom of run.booms ?? []) {
+    if (boom.room && boom.room!==run.roomId) continue
     drawBoomFrame(ctx, at(boom.x, boom.y).x, at(boom.x, boom.y).y, scale, boomFrame(boom.life))
   }
   tickEffects(run)
