@@ -1782,7 +1782,7 @@ window.addEventListener('touchend', (event) => {
   const el = event.target instanceof Element ? event.target : null
   // Prevent viewport double-tap zoom without cancelling the second native button click.
   const scrollable = !!el?.closest('.modal-body, #baseScroll, #resultLoot, button, summary, input, textarea, select, label')
-  if (blockSecondTap(delta, scrollable)) event.preventDefault()
+  if (event.cancelable && blockSecondTap(delta, scrollable)) event.preventDefault()
 }, { passive: false })
 document.querySelector('#view')!.addEventListener('wheel', (event) => {
   const wheel = event as WheelEvent
@@ -2068,7 +2068,7 @@ function refreshTip(): void {
   box.hidden = false
   const at = tipAnchor(id)
   box.dataset.at = at
-  if (box.dataset.tip !== id) playCue('ui.tip', mixPref())
+  if (audioStarted && box.dataset.tip !== id) playCue('ui.tip', mixPref())
   box.dataset.tip = id
   const text = document.querySelector('#tipText')
   if (text) text.textContent = t(`tip.${id}` as MsgKey)
