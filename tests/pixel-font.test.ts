@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backingRatio } from '../src/extract/camera.ts'
+import { backingRatio, RenderBudget } from '../src/extract/camera.ts'
 import { setLocale, t, type MsgKey } from '../src/extract/i18n.ts'
 import { GLYPH, glyphHasInk, glyphRows, missingGlyphs } from '../src/extract/pixel-font.ts'
 import { TITLE_LINE } from '../src/extract/soul-title.ts'
@@ -80,11 +80,27 @@ describe('pixel font', () => {
     }
   })
 
-  it('caps the backing store on phones', () => {
-    expect(backingRatio(390, 844, 3)).toBe(1)
-    expect(backingRatio(844, 390, 3)).toBe(1)
-    expect(backingRatio(360, 740, 2.75)).toBe(1)
+  it('caps HD resolution by area and restores CSS resolution in saver mode', () => {
+    expect(backingRatio(390, 844, 3)).toBe(1.5)
+    expect(backingRatio(844, 390, 3)).toBe(1.5)
+    expect(backingRatio(360, 740, 2.75, 'low')).toBe(1)
+    expect(backingRatio(1200, 520, 3) ** 2 * 1200 * 520).toBeLessThanOrEqual(1_000_001)
+    expect(backingRatio(900, 400, Number.NaN)).toBe(1)
+    expect(backingRatio(1920, 1080, 2) ** 2 * 1920 * 1080).toBeCloseTo(5_760_000)
     expect(backingRatio(1440, 1000, 3)).toBe(2)
     expect(backingRatio(1440, 1000, 1)).toBe(1)
+  })
+
+  it('ignores spikes, sheds GPU or CPU load, then needs sustained headroom to recover', () => {
+    for (const [work, interval] of [[2, 33], [14, 17]]) {
+      const budget = new RenderBudget()
+      expect(budget.sample(300, 1000)).toBe('full')
+      for (let i = 0; i < 30; i++) budget.sample(work, interval)
+      expect(budget.sample(3, 16)).toBe('low')
+      for (let i = 0; i < 240; i++) budget.sample(3, 16)
+      expect(budget.sample(3, 16)).toBe('low')
+      for (let i = 0; i < 150; i++) budget.sample(3, 16)
+      expect(budget.sample(3, 16)).toBe('full')
+    }
   })
 })
