@@ -89,14 +89,7 @@
         <h1 class="logo"><img src="./squeek-logo.svg" alt="Squeek: Extraction Survival" /></h1>
         <details id="rules">
           <summary data-i18n="base.rulesSummary">Delve rules</summary>
-          <dialog id="descent" aria-labelledby="nextBoss">
-        <h2 id="nextBoss"></h2><p id="wager"></p><p id="reward"></p>
-        <form method="dialog">
-          <button value="stay" autofocus data-i18n="risk.stay">Seek exit</button>
-          <button value="deeper" data-i18n="stairs.down">Down</button>
-        </form>
-      </dialog>
-      <p id="risk" data-i18n="base.rules">Gear you carry out of the stash is lost if you die before extracting.</p>
+          <p id="risk" data-i18n="base.rules">Gear you carry out of the stash is lost if you die before extracting.</p>
         </details>
         <section id="merchant" class="merchant">
           <h2 data-i18n="merchant.title">Merchant</h2>
@@ -158,7 +151,14 @@
         <p id="zoneText" hidden>Base</p>
         <button id="gear" type="button" data-i18n="hud.settings" data-i18n-aria="hud.settings">Settings</button>
       </div>
-      <p id="risk"></p>
+      <dialog id="descent" aria-labelledby="nextBoss">
+        <h2 id="nextBoss"></h2><p id="wager"></p><p id="reward"></p>
+        <form method="dialog">
+          <button value="stay" autofocus data-i18n="risk.stay">Seek exit</button>
+          <button value="deeper" data-i18n="stairs.down">Down</button>
+        </form>
+      </dialog>
+      <p id="lootRisk"></p>
       <p id="channel" hidden></p>
       <div id="floorCue" hidden>
         <div>
@@ -179,7 +179,7 @@
       <div id="moveZone" aria-hidden="true"></div>
       <div id="stickCol"><div id="stick" data-i18n-aria="move.aria" aria-label="Move"><div id="knob"></div></div></div>
       <div id="stage">
-        <canvas id="view" width="390" height="520" data-i18n-aria="view.aria" aria-label="Squeek delve, top-down"></canvas>
+        <canvas id="view" width="390" height="520" data-i18n-aria="view.aria" aria-label="Squeek delve, third person"></canvas>
       </div>
       <div id="slots">
         <button id="slotSword" class="slot on" type="button" data-i18n="hud.sword">Sword</button>

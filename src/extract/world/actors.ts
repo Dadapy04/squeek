@@ -73,14 +73,14 @@ export function knight(b:Batch,r:Run,yaw:number,reduce:boolean) {
   }
 }
 
-export function monster(b:Batch,f:Foe,r:Run,accent:number,reduce:boolean) {
+export function monster(b:Batch,f:Foe,r:Run,accent:number,reduce:boolean,occluding=false) {
   const boss=f.kind==='boss', hunter=f.id===HUNTER
   const kind=String(f.breed||f.kind)
   const wing=/moth|spitter|wisp/.test(kind)
   const spider=/web|laba|crab|swarm/.test(kind)
   const t=reduce?0:r.age
   const yaw=pi/2-(f.wind||f.dash?f.aim:Math.atan2(r.y-f.y,r.x-f.x))
-  const scale=boss?1.85:hunter?1.36:f.elite?1.25:wing?0.78:1
+  const scale=occluding?0.76:boss?1.85:hunter?1.36:f.elite?1.25:wing?0.78:1
   const red=0xff3624
   const shell=f.flash>0?0xfff4de:hunter?0x841831:boss?accent:wing?0x8953ca:spider?0xae492b:0x53637a
   const bone=0xf2cda0, ink=0x241b30
@@ -117,7 +117,7 @@ export function monster(b:Batch,f:Foe,r:Run,accent:number,reduce:boolean) {
     const a=i*pi/6
     b.add('point',bone,Math.cos(a)*10,11+Math.sin(a)*10,11,3.4,9,4,a+pi/2,0.6)
   }
-  if (boss && r.depth===1) {
+  if (boss && !occluding && r.depth===1) {
     for (const [i,p] of syncCentipede(f).entries()) {
       if (!i) continue
       b.at(p.x,p.y,yaw)

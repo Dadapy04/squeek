@@ -948,7 +948,7 @@ button.stash-press:disabled {
 .inv-detail .warn { color: #f0c2b8; }
 .inv-ico[data-kind='p3k'], .bag-slot[data-kind='p3k'], .chip[data-kind='p3k'] { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'><rect x='2' y='3' width='12' height='10' fill='%23f4f1e8'/><rect x='7' y='4' width='2' height='8' fill='%235f8a62'/><rect x='4' y='7' width='8' height='2' fill='%235f8a62'/></svg>"); background-size: 28px 28px; background-repeat: no-repeat; background-position: center; }
 
-#risk {position:absolute;top:calc(var(--hud-top,40px) + 5px);left:calc(var(--map-w) + 18px + var(--safe-l));z-index:4;margin:0;padding:5px 9px;border-left:2px solid #f6bd61;background:#061523dc;color:#ffdb8c;font:700 12px system-ui;pointer-events:none}
+#lootRisk {position:absolute;top:calc(var(--hud-top,40px) + 5px);left:calc(var(--map-w) + 18px + var(--safe-l));z-index:4;margin:0;padding:5px 9px;border-left:2px solid #f6bd61;background:#061523dc;color:#ffdb8c;font:700 12px system-ui;pointer-events:none}
 
 #descent { width:min(420px,86vw); color:#f4e5cb; background:#0b1b27; border:1px solid #c8a060; border-radius:15px; padding:24px; font:16px/1.45 system-ui }
 #descent::backdrop { background:#01070ec9 }
@@ -956,5 +956,8 @@ button.stash-press:disabled {
 #descent form { display:flex; gap:12px }
 #descent button { flex:1; min-height:46px }
 
-#risk { white-space:pre-line }
-#risk.danger { color:#fff0d8; border-color:#ff735a; background:#581c25e8 }
+#lootRisk { white-space:pre-line }
+#lootRisk.danger { color:#fff0d8; border-color:#ff735a; background:#581c25e8 }
+
+#stage #mine3d, #stage #view { image-rendering:auto; background:transparent }
+#stage #mine3d[hidden] { display:none }

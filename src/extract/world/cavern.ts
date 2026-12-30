@@ -33,10 +33,13 @@ export function cavern(b:Batch,r:Run,camX:number,camZ:number,lite:boolean) {
       if (behind) continue
       b.add('stone',dark,i*2,-8,110,108,size*5,98,lean,0.3)
       b.add('point',slate,i*2,69,100,20,106,20,Math.PI+lean)
-      if (gap) continue
+      if (gap) {
+        b.add('block',dark,i,6,65,27,65,5)
+        continue
+      }
       b.add('stone',tint,i,2,19,45,size,42,lean,lean)
       b.add('stone',slate,i,1,6,16,15,16,lean)
-      if (Math.abs(i)%60===10) {
+      if ((i+half-10)%60===0) {
         for (let j=-1;j<=1;j++) {
           const h = j===0?size:size*0.67
           if (r.depth===3 || r.depth===2) {
@@ -46,7 +49,8 @@ export function cavern(b:Batch,r:Run,camX:number,camZ:number,lite:boolean) {
             b.add('gem',j===0?glow:slate,i+j*8,h*0.37,8,12,h,13,-j*0.29)
           }
         }
-        if (!lite) b.add('halo',glow,i,size*0.55,1,46,46,1,0,0,Math.PI)
+        b.add('fire',glow,i,size*0.43,2,7,size*0.72,9)
+        b.add('halo',glow,i,size*0.5,-3,66,66,1,0,0,Math.PI)
       }
       if (!lite) {
         b.add('stone',dark,i,29,44,56,94,51,lean)
@@ -63,12 +67,12 @@ export function cavern(b:Batch,r:Run,camX:number,camZ:number,lite:boolean) {
     for (const j of [-1,1]) {
       b.add('block',brass,j*11,0.6,25,1.7,1,65)
       if (behind) continue
-      b.add('block',wood,j*30,27,4,8,58,9)
+      b.add('block',0xa75b2d,j*30,27,4,8,58,9)
       b.add('block',wood,j*24,43,3,6,29,8,j*0.8)
       for(const y of [5,34,53]) b.add('block',brass,j*30,y,4,9,3,10)
       b.add('block',0x281b21,j*29,25,-2,6,10,5)
       b.add('fire',color,j*29,25,-5,5,10,5)
-      b.add('halo',color,j*29,25,-7,32,32,1,0,0,Math.PI)
+      b.add('halo',color,j*29,25,-7,48,48,1,0,0,Math.PI)
     }
     if (!behind) {
       b.add('block',wood,0,54,4,79,8,11)
