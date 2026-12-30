@@ -1,3 +1,4 @@
+import { SPRINT_SPEED, WALK_SPEED, trackSteps, turnBody, walk } from './locomotion.ts'
 import { protectedByRoll, ROLL_COOLDOWN, ROLL_COST, ROLL_TIME, rollTravel } from './roll.ts'
 import { coinsFor, hashText, isCommonUnit, mintUnit, mixSeed, readUnit, type CoinRarity, type ItemOrigin, type ItemUnit } from './coins.ts'
 import { bossLootRarity } from '../../shared/loot-law.ts'
@@ -128,6 +129,13 @@ export interface Run {
   lastSlash?: number
   backhand?: boolean
   gait: number
+  velocityX?: number
+  velocityY?: number
+  bodyFacing?: number
+  stridePhase?: number
+  moveHeading?: number
+  stride?: number
+  rollAttack?: boolean
   cape: number
   age: number
   stepping: boolean
@@ -1269,6 +1277,15 @@ function smooth(t: number): number {
   return x * x * (3 - 2 * x)
 }
 
+/** Stretch only the recovery pose into the existing cooldown. Damage uses run.swing. */
+export function visualSwing(run: Pick<Run, 'age' | 'lastSlash' | 'swing' | 'spear'>): number {
+  const recovery = SWING_TOTAL - SWING_WIND - SWING_ACTIVE
+  if (run.spear || run.swing >= recovery || run.lastSlash == null) return run.swing
+  const tail = 0.1
+  const remaining = run.swing > 0 ? run.swing + tail : Math.min(tail, SWING_TOTAL + tail - (run.age - run.lastSlash))
+  return Math.max(0, remaining) * recovery / (recovery + tail)
+}
+
 export function swordAim(facing: number, swingRemaining: number, backhand = false): number {
   if (swingRemaining <= 0) return IDLE_AIM
   const side = backhand ? -1 : 1
@@ -1531,7 +1548,7 @@ function hurtPlayer(run: Run, amount: number, fromX: number, fromY: number): voi
 export function trySwing(run: Run): boolean {
   const casting = (run.soul?.cast ?? 0) > 0
   const armed = run.sword || run.spear != null || run.blade != null
-  if (!(run.attackCd <= 0 && armed && run.stam >= 10 && run.swing <= 0 && !casting)) return false
+  if (!(run.attackCd <= 0 && armed && run.stam >= 10 && run.swing <= 0 && !run.dodge && !casting)) return false
   run.stam -= run.spear ? 8 : 10
   run.attackCd = run.spear ? 0.4 : 0.5
   const gap = run.age - (run.lastSlash ?? -Infinity)
@@ -1539,13 +1556,6 @@ export function trySwing(run: Run): boolean {
   run.lastSlash = run.spear ? undefined : run.age
   run.swing = run.spear ? SPEAR_TOTAL : SWING_TOTAL
   run.swingHit = []
-  if (run.spear?.perks.includes('lunge')) {
-    run.x += Math.cos(run.facing) * 18
-    run.y += Math.sin(run.facing) * 18
-    run.x = Math.max(-ZONE_W / 2 + PLAYER_R, Math.min(ZONE_W / 2 - PLAYER_R, run.x))
-    run.y = Math.max(-ZONE_H / 2 + PLAYER_R, Math.min(ZONE_H / 2 - PLAYER_R, run.y))
-    crossZone(run)
-  }
   return true
 }
 
@@ -1632,6 +1642,9 @@ export function step(run: Run, input: Input, dt: number): StepResult {
   run.floats = run.floats.filter((item) => item.life > 0)
 
   const len = Math.hypot(input.moveX, input.moveY)
+  const originRoom = run.roomId
+  const originZone = run.zone
+  const body = run.bodyFacing ?? run.facing
   const originX = run.x
   const originY = run.y
   const casting = (run.soul?.cast ?? 0) > 0
@@ -1649,41 +1662,66 @@ export function step(run: Run, input: Input, dt: number): StepResult {
     run.stam = Math.max(0,run.stam-38*h)
     if (run.stam <= 1) run.exhausted = true
   }
-  if (len > 0.15 && run.dodge <= 0 && !casting) {
-    // Allow footwork through a committed stroke without reversing the hit arc.
-    if (run.swing <= 0) run.facing = Math.atan2(input.moveY, input.moveX)
-    const speed = (run.sprinting ? 120 : 92) * Math.min(1, len) * (isSlowed(run) ? 0.45 : 1)
-    run.x += (input.moveX / len) * speed * h
-    run.y += (input.moveY / len) * speed * h
-  }
-  if (run.dodge > 0) {
+  const rolling = run.dodge > 0
+  if (rolling) {
+    if (input.attack) run.rollAttack = true
     const left = Math.max(0, run.dodge - h)
     const travel = rollTravel(left) - rollTravel(run.dodge)
     run.x += Math.cos(run.facing) * travel
     run.y += Math.sin(run.facing) * travel
     run.dodge = left < 1e-9 ? 0 : left
+    // Hand off the roll's exit speed only if the player is still steering.
+    const carry = !run.dodge && len > 0.15 ? Math.min(1, len) * travel / h : 0
+    run.velocityX = Math.cos(run.facing) * carry
+    run.velocityY = Math.sin(run.facing) * carry
+  } else if (casting) {
+    run.velocityX = run.velocityY = 0
+  } else {
+    if (len > 0.15 && run.swing <= 0) run.facing = Math.atan2(input.moveY, input.moveX)
+    const speed = len > 0.15 ? (run.sprinting ? SPRINT_SPEED : WALK_SPEED) / Math.max(1, len) : 0
+    if (speed || run.velocityX || run.velocityY) {
+      walk(run, input.moveX * speed, input.moveY * speed, isSlowed(run) ? 0.45 : 1, h)
+    }
   }
+  if (Math.abs(run.x) >= ZONE_W / 2 - PLAYER_R) run.velocityX = 0
+  if (Math.abs(run.y) >= ZONE_H / 2 - PLAYER_R) run.velocityY = 0
   run.x = Math.max(-ZONE_W / 2 + PLAYER_R, Math.min(ZONE_W / 2 - PLAYER_R, run.x))
   run.y = Math.max(-ZONE_H / 2 + PLAYER_R, Math.min(ZONE_H / 2 - PLAYER_R, run.y))
   crossZone(run)
   tickDungeon(run, h)
-  run.stepping = Math.hypot(run.x - originX, run.y - originY) > 0.04 && run.dodge <= 0
-  if (run.stepping) run.gait += h * (run.sprinting ? 14 : 10)
-  else run.gait *= Math.max(0, 1 - h * 12)
-  const capeWant = run.facing + Math.PI
+  const grounded = !rolling && !casting && originRoom === run.roomId && originZone === run.zone
+  trackSteps(run, grounded ? run.x - originX : 0, grounded ? run.y - originY : 0, h)
+
+  if (input.aim != null && Number.isFinite(input.aim) && run.dodge <= 0 && !casting) run.facing = input.aim
+  if (input.attack && !rolling) trySwing(run)
+  const total = run.spear ? SPEAR_TOTAL : SWING_TOTAL
+  const wind = run.spear ? SPEAR_WIND : SWING_WIND
+  const active = run.spear ? SPEAR_ACTIVE : SWING_ACTIVE
+  const windLeft = !rolling && total - run.swing < wind + active ? wind - (total - run.swing) : undefined
+  run.bodyFacing = turnBody(body, run.facing, h, windLeft)
+  const capeWant = run.bodyFacing + Math.PI
   const capeGap = Math.atan2(Math.sin(capeWant - run.cape), Math.cos(capeWant - run.cape))
   run.cape += capeGap * Math.min(1, h * (run.stepping ? 8 : 4))
 
-  if (input.aim != null && Number.isFinite(input.aim) && run.dodge <= 0 && !casting) run.facing = input.aim
-  if (input.attack) trySwing(run)
   if (run.swing > 0) {
-    const total = run.spear ? SPEAR_TOTAL : SWING_TOTAL
     const from = total - run.swing
     run.swing = Math.max(0, run.swing - h)
     const to = total - run.swing
+    // Spread the perk's 18 units over wind-up, reaching the same range at contact.
+    if (!rolling && from < SPEAR_WIND && run.spear?.perks.includes('lunge')) {
+      const lunge = 18 * (smooth(to / SPEAR_WIND) - smooth(from / SPEAR_WIND))
+      run.x = Math.max(-ZONE_W / 2 + PLAYER_R, Math.min(ZONE_W / 2 - PLAYER_R, run.x + Math.cos(run.facing) * lunge))
+      run.y = Math.max(-ZONE_H / 2 + PLAYER_R, Math.min(ZONE_H / 2 - PLAYER_R, run.y + Math.sin(run.facing) * lunge))
+      crossZone(run)
+    }
     if (run.spear) connectThrust(run, from, to)
     else connectSwing(run, from, to)
     if (run.swing === 0 && run.swingHit.length === 0) float(run, t('hit.miss'))
+  }
+  // One tap, consumed exactly on landing. Keep the entire wind-up and normal costs.
+  if (run.rollAttack && !run.dodge) {
+    run.rollAttack = false
+    trySwing(run)
   }
   run.blocking = input.block && run.shield != null && run.shield > 0 && run.swing <= 0
   if (input.use) useItem(run, input.use)
@@ -3196,7 +3234,9 @@ export function descendFloor(run: Run): boolean {
   run.zone = 'pangkalan'
   run.x = 0
   run.y = 70
-  run.facing = Math.PI / 2
+  run.facing = run.bodyFacing = Math.PI / 2
+  run.velocityX = run.velocityY = run.stride = run.stridePhase = run.gait = 0
+  run.rollAttack = run.stepping = false
   run.seed = (run.seed || 1) + next * 13
   run.hunt = undefined
   run.foes = spawnRoster(next, run.seed)

@@ -346,9 +346,13 @@ function pressAttack(): void {
   const run = save.run
   if (!run || outcome || hudOpen || titleOpen || !fieldVisible()) return
   unlockAudio()
+  if (run.dodge > 0 || tap.roll != null) {
+    // Route even same-frame roll + attack through the sim. hear() cues the actual swing.
+    tap.attack = true
+    return
+  }
   onSwordPress({
     begin: () => {
-      if (run.dodge > 0) return trySwing(run)
       if (document.pointerLockElement === field) run.facing = -camera.yaw-Math.PI/2
       else if (active3d && !run.stepping && !run.swing) {
         let reach = run.spear ? 64 : 46
@@ -406,6 +410,7 @@ function interact(): void {
   putText('#wager', t('risk.next', { n: lootAtRisk(r), hp: Math.min(HP_MAX, Math.ceil(r.hp) + Math.round(HP_MAX * FLOOR_HEAL)) }))
   putText('#reward', t('risk.reward', { name: bladeDisplay(next.sword.id, next.sword.name), power: strikeDamage(r), need: next.recommend }))
   keys.clear()
+  if (save.run) save.run.rollAttack = false
   releaseBlock()
   descent.returnValue = 'stay'
   descent.showModal()
@@ -1314,6 +1319,7 @@ moveZone.addEventListener('lostpointercapture', endStick)
 const keys = new Set<string>()
 function clearControls(): void {
   keys.clear()
+  if (save.run) save.run.rollAttack = false
   releaseBlock()
   resetStick()
   tap.attack = tap.interact = tap.claim = tap.soul = false
