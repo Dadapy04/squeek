@@ -1,3 +1,4 @@
+import { pickup } from './loot.ts'
 import { Batch } from './batch.ts'
 import { bossPattern } from '../depths.ts'
 import { roomAt } from '../dungeon.ts'
@@ -116,12 +117,7 @@ export function encounters(b:Batch,r:Run,angle:number,time:number,accent:number)
   }
   for(const drop of r.drops) {
     if (drop.room && drop.room !== r.roomId) continue
-    const value=drop.unit?.coins??drop.spear?.coins??drop.blade?.coins??0
-    const color=value>=36?0xff89fa:value>=18?gold:mint
-    b.at(drop.x,drop.y,angle)
-    b.add('fire',color,0,9+Math.sin(time*3),0,8,11,8,0,0,time*2)
-    b.add('halo',color,0,12,0,29,41,1)
-    b.add('loop',color,0,0.42,0,12,1,12)
+    if (!drop.claimedBy) pickup(b,drop,angle,r.age,time)
   }
   for (const boom of r.booms??[]) {
     b.at(boom.x,boom.y,angle)
