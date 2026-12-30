@@ -182,7 +182,7 @@ function inRun(): boolean {
 }
 
 export function walletSettled(): boolean {
-  return gate.settled
+  return !onlineEnabled() || gate.settled
 }
 
 export function permitRunEnd(): void {

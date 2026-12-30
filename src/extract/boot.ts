@@ -1,3 +1,5 @@
+import { expedition } from './world/scene.ts'
+import { orbit, relativeMove } from './world/camera.ts'
 import { applyWheelBody, createWheelSession, resetWheelBaseline, STATUS_URL } from '../arena/wheel.ts'
 import { drawAssetSheet } from './patterns.ts'
 import { drawBlockStrip, drawCarryStrip, drawContactSheet, drawDirectionStrip, drawHoldStrip, drawSwingStrip, drawWalkStrip } from './pose.ts'
@@ -114,6 +116,13 @@ mapCanvas.addEventListener('pointerdown', (event) => {
   rememberTip('map')
 })
 const ctx = canvas.getContext('2d')!
+const gl = document.createElement('canvas')
+gl.id = 'mine3d'
+canvas.before(gl)
+const camera = orbit(field)
+let render3d: ReturnType<typeof expedition> = null
+try { render3d = expedition(gl) } catch (error) { console.warn('WebGL unavailable', error) }
+let active3d = !!render3d
 const blockBtn = document.querySelector<HTMLButtonElement>('#block')
 field.addEventListener('contextmenu', (event) => event.preventDefault())
 field.addEventListener('selectstart', (event) => event.preventDefault())
@@ -238,6 +247,7 @@ async function beginDeploy(): Promise<void> {
     picks = []
     bringShield = false
     outcome = null
+    camera.yaw = Math.PI
     show('field')
     return
   }
@@ -253,6 +263,7 @@ async function beginDeploy(): Promise<void> {
   outcome = null
   writeExtract(storage, save)
   deployBtn.disabled = false
+  camera.yaw = Math.PI
   show('field')
 }
 
@@ -294,7 +305,18 @@ function pressAttack(): void {
   if (!run || outcome || titleOpen || !fieldVisible()) return
   unlockAudio()
   onSwordPress({
-    begin: () => trySwing(run),
+    begin: () => {
+      if (active3d && !run.stepping && !run.swing) {
+        let reach = run.spear ? 64 : 46
+        for (const f of foeView(run)) {
+          const distance = Math.hypot(f.x-run.x, f.y-run.y)
+          if (distance >= reach || f.hidden) continue
+          reach = distance
+          run.facing = Math.atan2(f.y-run.y, f.x-run.x)
+        }
+      }
+      return trySwing(run)
+    },
     whoosh: () => {
       playCue('player.swing', mixPref())
       if (lastEar) lastEar = { ...lastEar, swing: run.swing }
@@ -1202,6 +1224,7 @@ function endStick(event: PointerEvent): void {
 window.addEventListener('pointerup', endStick)
 window.addEventListener('pointercancel', (event) => {
   if (event.pointerId !== stickPointer) return
+  endStick(event)
   event.preventDefault()
 })
 
@@ -1642,7 +1665,8 @@ function readInput(): Input {
   if (keys.has('a') || keys.has('arrowleft')) x -= 1
   if (keys.has('d') || keys.has('arrowright')) x += 1
   const shrine = save.run != null && soulNear(save.run)
-  return { moveX: x, moveY: y, attack: tap.attack, dodge: tap.dodge, interact: tap.interact && !shrine, block: blocking, use: tap.use, soul: tap.soul }
+  const move = relativeMove(x,y,active3d?camera.yaw:0)
+  return { ...move, attack: tap.attack, dodge: tap.dodge, interact: tap.interact && !shrine, block: blocking, use: tap.use, soul: tap.soul }
 }
 
 function putText(selector: string, value: string): void {
@@ -1673,7 +1697,15 @@ function paint(): void {
   const height = Math.max(180, window.innerHeight, Math.round(view?.height ?? 0))
   sizeCanvas(canvas, ctx, width, height)
   reveal(run)
-  drawExtract(ctx, run, width, height)
+  try {
+    active3d = !!render3d?.(run, ctx, width, height, camera.yaw, camera.lift, effectBudgetNow()==='low')
+  } catch (err) {
+    console.warn('3D rendering interrupted',err)
+    render3d = null
+    active3d = false
+  }
+  gl.hidden = !active3d
+  if (!active3d) drawExtract(ctx, run, width, height)
   const bars = document.querySelector<HTMLElement>('#bars')!
   const mapW = Math.max(64, Math.round(mapCanvas.clientWidth))
   const mapH = Math.max(80, Math.round(mapCanvas.clientHeight))
@@ -1742,8 +1774,8 @@ function paint(): void {
     : prize && !bagFull(run) && !run.slain.includes(HUNTER) && delay < (run.hunt ?? Infinity)
       ? t('risk.offer', { n: Math.ceil(delay) })
       : hunting ? t('risk.timer', { n: Math.ceil(run.hunt!) }) : ''
-  putText('#risk', t('risk.value', { n: risk }) + (warning ? '\n' + warning : ''))
-  document.querySelector('#risk')!.classList.toggle('danger', hunting)
+  putText('#lootRisk', t('risk.value', { n: risk }) + (warning ? '\n' + warning : ''))
+  document.querySelector('#lootRisk')!.classList.toggle('danger', hunting)
   const shrine = soulNear(run)
   const claim = document.querySelector<HTMLButtonElement>('#claim')!
   const full = bagFull(run)
