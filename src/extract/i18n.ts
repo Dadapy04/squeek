@@ -118,6 +118,7 @@ export const DICT = {
   'map.aria': { id: 'Peta galian. Ketuk untuk memperbesar.', en: 'Delve map. Tap to enlarge.' },
   'move.aria': { id: 'Gerak', en: 'Move' },
   'settings.title': { id: 'Atur', en: 'Settings' },
+  'settings.saver': { id: 'Grafis hemat daya', en: 'Battery saver' },
   'settings.music': { id: 'Musik', en: 'Music' },
   'settings.sfx': { id: 'Efek', en: 'Effects' },
   'settings.mute': { id: 'Senyap', en: 'Mute' },

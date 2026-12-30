@@ -576,6 +576,7 @@ button.danger { background: #6e2420; color: #fff6f2; border-color: #a14a42; }
 #banner.weak { color: #e7e0d2; background: rgba(18, 16, 14, 0.92); border-color: #8a8078; }
 .mix { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; }
 .mix input { flex: 1; }
+#powerSave { flex: none; margin-left: auto; width: 20px; height: 20px; accent-color: #7ec8c4; }
 #banner {
   position: absolute;
   z-index: 4;

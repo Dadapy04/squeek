@@ -7,9 +7,9 @@ import { AUDIO_KEY, playBoom, playFuseTick, playSoulBurst, playSoulCharge, resum
 import { bedFor, cuesFromDelta, deltaFromSnaps, playBed, playBossFinale, playCue, playRejectClick, playTorchCrackle, readAudioPref as readMix, unlockAudio, writeAudioPref, type Ear } from './game-audio.ts'
 import { blockSecondTap, holdReleased } from './input-lock.ts'
 import { onSwordPress } from './sword-press.ts'
-import { bossTitle, drawChestStrip, drawExtract, drawGallery, drawLootStrip, drawRevealStrip, setEffectBudget, setPaintDt } from './view.ts'
+import { bossTitle, drawChestStrip, drawExtract, drawGallery, drawLootStrip, drawRevealStrip, effectBudgetNow, setEffectBudget, setPaintDt } from './view.ts'
 import { SIM_STEP, takeFrames } from './clock.ts'
-import { backingRatio } from './camera.ts'
+import { backingRatio, RenderBudget } from './camera.ts'
 import { drawMapSheet } from './map-sprites.ts'
 import { drawBoomStrip, drawFoeRoster } from './view.ts'
 import { drawMinimap, reveal } from './minimap.ts'
@@ -120,6 +120,15 @@ const blockBtn = document.querySelector<HTMLButtonElement>('#block')
 field.addEventListener('contextmenu', (event) => event.preventDefault())
 field.addEventListener('selectstart', (event) => event.preventDefault())
 const storage = probe()
+const saver = document.querySelector<HTMLInputElement>('#powerSave')!
+const SAVER_KEY = 'squeek.power-save'
+const renderBudget = new RenderBudget()
+saver.checked = storage?.getItem(SAVER_KEY) === '1'
+if (saver.checked) setEffectBudget('low')
+saver.addEventListener('change', () => {
+  setEffectBudget(saver.checked ? 'low' : 'full')
+  try { storage?.setItem(SAVER_KEY, saver.checked ? '1' : '0') } catch { /* Keep the session choice. */ }
+})
 let save: ExtractSave = loadExtract(storage)
 let picks: Stack[] = []
 let stick = { x: 0, y: 0, active: false }
@@ -1214,7 +1223,6 @@ let fuseHeard = 0
 let last = performance.now()
 let simBank = 0
 let sinceSave = 0
-let workEma = 8
 const hudCache = new Map<string, string>()
 const frameWork = new Float64Array(240)
 let frameWorkN = 0
@@ -1337,11 +1345,11 @@ function frame(now: number): void {
         paint()
       }
     }
-    const spent = performance.now() - workStart
-    noteFrameWork(spent)
-    workEma = workEma * 0.85 + spent * 0.15
-    if (workEma > 12) setEffectBudget('low')
-    else if (workEma < 7) setEffectBudget('full')
+    if (save.run && !outcome && !hudOpen && fieldVisible()) {
+      const spent = performance.now() - workStart
+      noteFrameWork(spent)
+      if (!saver.checked) setEffectBudget(renderBudget.sample(spent, raw * 1000))
+    }
   } catch (err) {
     console.error(err)
   }
@@ -1618,14 +1626,14 @@ function putText(selector: string, value: string): void {
 }
 
 function sizeCanvas(board: HTMLCanvasElement, pen: CanvasRenderingContext2D, width: number, height: number): void {
-  const ratio = backingRatio(width, height, window.devicePixelRatio || 1)
-  const bw = Math.max(1, Math.round(width * ratio))
-  const bh = Math.max(1, Math.round(height * ratio))
+  const ratio = backingRatio(width, height, window.devicePixelRatio, effectBudgetNow())
+  const bw = Math.max(1, Math.floor(width * ratio))
+  const bh = Math.max(1, Math.floor(height * ratio))
   if (board.width !== bw || board.height !== bh) {
     board.width = bw
     board.height = bh
   }
-  pen.setTransform(ratio, 0, 0, ratio, 0, 0)
+  pen.setTransform(bw / width, 0, 0, bh / height, 0, 0)
   pen.imageSmoothingEnabled = false
 }
 
