@@ -128,6 +128,8 @@ export interface Run {
   cape: number
   age: number
   stepping: boolean
+  sprinting?: boolean
+  exhausted?: boolean
   dodge: number
   dodgeCd: number
   hurt: number
@@ -230,6 +232,8 @@ export interface ExtractSave {
 }
 
 export interface Input {
+  sprint?: boolean
+  aim?: number
   moveX: number
   moveY: number
   attack: boolean
@@ -1619,9 +1623,16 @@ export function step(run: Run, input: Input, dt: number): StepResult {
   const originX = run.x
   const originY = run.y
   const casting = (run.soul?.cast ?? 0) > 0
+  if (run.stam >= 28) run.exhausted = false
+  run.sprinting = !!input.sprint && !run.exhausted && len > 0.15 && run.stam > 1 &&
+    !input.block && !casting && !input.dodge && run.dodge <= 0 && run.swing <= 0
+  if (run.sprinting) {
+    run.stam = Math.max(0,run.stam-38*h)
+    if (run.stam <= 1) run.exhausted = true
+  }
   if (len > 0.15 && run.dodge <= 0 && !casting) {
     run.facing = Math.atan2(input.moveY, input.moveX)
-    const speed = 92 * Math.min(1, len) * (isSlowed(run) ? 0.45 : 1)
+    const speed = (run.sprinting ? 120 : 92) * Math.min(1, len) * (isSlowed(run) ? 0.45 : 1)
     run.x += (input.moveX / len) * speed * h
     run.y += (input.moveY / len) * speed * h
   }
@@ -1634,7 +1645,7 @@ export function step(run: Run, input: Input, dt: number): StepResult {
   crossZone(run)
   tickDungeon(run, h)
   run.stepping = Math.hypot(run.x - originX, run.y - originY) > 0.04 && run.dodge <= 0
-  if (run.stepping) run.gait += h * 10
+  if (run.stepping) run.gait += h * (run.sprinting ? 14 : 10)
   else run.gait *= Math.max(0, 1 - h * 12)
   const capeWant = run.facing + Math.PI
   const capeGap = Math.atan2(Math.sin(capeWant - run.cape), Math.cos(capeWant - run.cape))
@@ -1646,6 +1657,7 @@ export function step(run: Run, input: Input, dt: number): StepResult {
     run.dodgeCd = 0.7
     if (len > 0.15) run.facing = Math.atan2(input.moveY, input.moveX)
   }
+  if (input.aim != null && Number.isFinite(input.aim) && run.dodge <= 0 && !casting) run.facing = input.aim
   if (input.attack) trySwing(run)
   if (run.swing > 0) {
     const total = run.spear ? SPEAR_TOTAL : SWING_TOTAL
