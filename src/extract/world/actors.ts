@@ -31,6 +31,8 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean) {
     const angle=i*pi/6
     b.add('oval',trim,9.3*Math.sin(angle),25.5,-1+8.3*Math.cos(angle),0.86,0.86,0.86)
   }
+  b.add('rod',trim,0,31,-1,5,1.2,5)
+  b.add('fire',0xffe9ac,0,32,-1,3,2.7,3)
   b.add('metal',trim,0,31.4,-1,4,2.1,4)
   b.add('rod',trim,0,24.7,-0.8,20,1.3,18)
   b.add('metal',trim,0,26.2,-1,2,10.1,17.9)
@@ -85,9 +87,9 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean) {
   }
   if (!(r.sword || r.blade || r.spear)) return
   // Pivot at the paw. The thrust and slash have different travel.
-  const arm = yaw + (r.spear?0:r.swing?progress*3.8-1.9:-0.28)
-  b.at(r.x-9*Math.cos(yaw)+4*Math.sin(yaw),r.y+9*Math.sin(yaw)+4*Math.cos(yaw),arm,10+bob,1,
-    r.spear?-0.24+swing*0.23:-0.98+swing*1.1)
+  const arm = yaw + (r.spear?-0.1:r.swing?progress*3.8-1.9:-0.82)
+  b.at(r.x-11*Math.cos(yaw)+3*Math.sin(yaw),r.y+11*Math.sin(yaw)+3*Math.cos(yaw),arm,10+bob,1,
+    r.spear?-0.24+swing*0.23:-0.88+swing*1.0)
   const tip = r.spear?15*swing:0
   b.add('rod',hide,0,0,tip,r.spear?1.8:2,r.spear?43:11,2,0,pi/2)
   if (!r.spear) b.add('block',trim,0,0,5,9,2,2)

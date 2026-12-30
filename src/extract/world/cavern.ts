@@ -3,7 +3,7 @@ import { roomAt, type Dir } from '../dungeon.ts'
 import { Batch } from './batch.ts'
 
 export const palette = [
-  [0x49e5ff,0x385572,0x11293b], [0x9afa63,0x365c50,0x0b2929],
+  [0x52ceff,0x364b69,0x101d38], [0x9afa63,0x365c50,0x0b2929],
   [0xd489ff,0x543f78,0x2a1745], [0xffac38,0x854929,0x431f21],
   [0xff8732,0x525f74,0x111d2e], [0xa6cfff,0x5a6280,0x1b2041],
   [0xff5037,0x763337,0x400e1b],
@@ -52,6 +52,14 @@ export function cavern(b:Batch,r:Run,camX:number,camZ:number,lite:boolean) {
       const gap = door && Math.abs(i)<36
       if (!gap) b.add('block',slate,i,0,1,19.7,5,7,lean*0.1)
       if (behind) continue
+      if (!lite && !gap) {
+        b.add('shade',0x010410,i,0.13,0,51,1,37)
+        // Short stone chips and ore dust around the edge, outside the walking lane.
+        for (const j of [-1,1]) {
+          const h=1.6+Math.abs(lean)*4
+          b.add('stone',tint,i+j*6,h*0.28,-6+lean*16*j,h*2,h,h*1.4,lean,lean)
+        }
+      }
       if (!lite && !gap) b.add('point',slate,i,69,13,11,39,15,Math.PI+lean)
       if (gap) {
         b.add('block',dark,i,6,65,27,65,5)
@@ -70,10 +78,21 @@ export function cavern(b:Batch,r:Run,camX:number,camZ:number,lite:boolean) {
           }
         }
         b.add('fire',glow,i,size*0.34,1,6,size*0.47,7)
-        b.add('halo',glow,i,1,-2,37,32,1,0,-Math.PI/2)
+        b.add('halo',glow,i,0.4,-6,48,54,1,0,-Math.PI/2)
         b.add('halo',glow,i,size*0.5,-3,66,66,1,0,0,Math.PI)
       }
       if (!lite) {
+        if (r.depth===1 || r.depth===5) {
+          const purple=r.depth===1?0xce93ff:0xffb351
+          if (i%40!==0) {
+            b.add('gem',purple,i,6,-2,6,17,6,0.33)
+            b.add('gem',0x845399,i+5,4,-2,4,11,4,-0.32)
+            b.add('halo',purple,i,9,-6,28,28,1,0,0,Math.PI)
+          } else {
+            b.add('rod',wood,i,7,-2,4,15,4)
+            b.add('block',wood,i,11,-2,27,3,3,lean*0.32)
+          }
+        }
         if (r.depth===2 || r.depth===3) {
           for(let j=-2;j<=2;j++) {
             b.add('gem',j%2?0x499365:0x244939,i+j*2,6,1,4,13+lean*8,3,-j*0.44)
@@ -100,6 +119,7 @@ export function cavern(b:Batch,r:Run,camX:number,camZ:number,lite:boolean) {
       b.add('rod',0x211718,j*29,27,-5,7,10,6)
       for(const y of [22,32]) b.add('rod',brass,j*29,y,-5,8,1.5,8)
       for(const offset of [-2,0,2]) b.add('fire',color,j*29+offset,27,-8,2.6,9,3)
+      b.add('halo',0xffbb5a,j*29,27,-10,16,18,1,0,0,Math.PI)
       b.add('halo',color,j*29,27,-10,47,50,1,0,0,Math.PI)
       b.add('halo',color,j*29,0.35,-13,26,58,1,0,-Math.PI/2)
     }
