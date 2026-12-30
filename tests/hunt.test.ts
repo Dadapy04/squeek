@@ -1,0 +1,42 @@
+import { it, expect } from 'vitest'
+import { mintUnit } from '../src/extract/coins.ts'
+import { deploy, freshSave, HUNTER, huntDelay, lootAtRisk, step, warpFloor } from '../src/extract/sim.ts'
+import { loadExtract, writeExtract } from '../src/extract/save.ts'
+
+const still = { moveX:0,moveY:0,attack:false,block:false,dodge:false,interact:false,use:null }
+function rich(depth = 1) {
+  const save = freshSave()
+  deploy(save, [])
+  const r = save.run!
+  warpFloor(r, depth)
+  r.bag.push({ kind:'relic', n:1, units:[{...mintUnit('relic',3,'loot'), coins:80}] })
+  return save
+}
+it('ignores brought goods and keeps insured loot safe', () => {
+  const r = rich().run!
+  const unit = r.bag.pop()!.units![0]!
+  r.insured = { kind:'relic', unit }
+  r.bag.push({kind:'scrap',n:1,units:[mintUnit('scrap',2,'stash')]})
+  expect(lootAtRisk(r)).toBe(0)
+  step(r,still,0.05)
+  expect(r.hunt).toBeUndefined()
+})
+it.each([1,2,3,4,5,6,7])('gives a warning then follows across rooms on D%i', d => {
+  const save = rich(d), r = save.run!
+  step(r,still,0.05)
+  expect(r.hunt).toBeCloseTo(huntDelay(d,80)-0.05)
+  for(let i=0;i<90;i++) step(r,still,0.05)
+  const f = r.foes.find(x=>x.id===HUNTER)!
+  expect(f).toBeDefined()
+  const store = new Map<string,string>()
+  const storage = {getItem:(k:string)=>store.get(k), setItem:(k:string,v:string)=>store.set(k,v)} as Storage
+  writeExtract(storage,save)
+  expect(loadExtract(storage).run!.foes.find(x=>x.id===HUNTER)?.hp).toBe(f.hp)
+  r.zone='tambang'
+  step(r,still,0.05)
+  expect(f.zone).toBe('tambang')
+  expect(f.wind).toBe(0)
+  r.slain.push(HUNTER)
+  step(r,still,0.05)
+  expect(r.hunt).toBeUndefined()
+})
