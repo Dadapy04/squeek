@@ -1,3 +1,4 @@
+import { protectedByRoll, rollPose } from './roll.ts'
 import { cameraScale } from './camera.ts'
 import { drawNameTag, measureTag, nameTag, placeNameTag } from './name-tag.ts'
 import { chromaOffset, letterDrift, noteSoulTitle, titleAlpha, titleAnchor, titleGlyph, titleJitter, titlePixel, titleScale, TITLE_LINE } from './soul-title.ts'
@@ -267,9 +268,17 @@ export function drawExtract(
   }
   drawSoulWorld(ctx, run, at, scale, elapsed)
   const hero = at(run.x, run.y)
-  if (run.dodge > 0) ctx.globalAlpha = 0.78
   const rite = cast > 0 && elapsed < 0.55 ? Math.min(1, elapsed / 0.25) : 0
   drawSlowZones(ctx, run, scale, at)
+  if (run.dodge > 0) {
+    const { pitch, tuck } = rollPose(run.dodge, motionReduced())
+    ctx.save()
+    if (protectedByRoll(run.dodge)) ctx.globalAlpha = 0.78
+    ctx.translate(hero.x, hero.y - 14 * scale)
+    ctx.rotate(Math.cos(run.facing) < 0 ? -pitch : pitch)
+    ctx.scale(1, 1 - 0.24 * tuck)
+    ctx.translate(-hero.x, 14 * scale - hero.y)
+  }
   drawHero(ctx, hero.x, hero.y, scale, {
     facing: run.facing,
     gait: run.gait,
@@ -289,6 +298,7 @@ export function drawExtract(
     breakFx: run.breakFx,
     rite,
   })
+  if (run.dodge > 0) ctx.restore()
   if (isSlowed(run)) drawSlowMark(ctx, hero.x, hero.y, scale)
   if (run.breakFx > 0) {
     ctx.fillStyle = '#e7edf4'
