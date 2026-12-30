@@ -1060,3 +1060,6 @@ button, summary, label { touch-action:manipulation }
 @media(max-height:370px) {
   #field #actions { transform:scale(min(var(--button-scale,1),1.05)) }
 }
+
+#quality { font:600 14px system-ui; color:var(--brass); background:var(--ink); border:1px solid var(--edge); padding:7px 12px; border-radius:8px }
+#resolution { margin-left:auto; color:var(--aqua) }

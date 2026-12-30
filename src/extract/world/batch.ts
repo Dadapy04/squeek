@@ -15,6 +15,7 @@ const shapes = {
 }
 type Shape = keyof typeof shapes
 const solid = new T.MeshStandardMaterial({ roughness:0.76, metalness:0.12, flatShading:true })
+const fast = new T.MeshLambertMaterial()
 const lit = new T.MeshBasicMaterial()
 const thin = new T.MeshBasicMaterial({ transparent:true, opacity:0.34, depthWrite:false })
 const pixels = new Uint8Array(64*64*4)
@@ -37,6 +38,13 @@ export class Batch {
   private scene: T.Scene
   constructor(scene: T.Scene) { this.scene = scene }
 
+  private detailed = true
+  detail(on:boolean) {
+    this.detailed = on
+    for (const mesh of this.meshes.values()) {
+      if (mesh.material===solid || mesh.material===fast) mesh.material=on?solid:fast
+    }
+  }
   begin() {
     for (const m of this.meshes.values()) m.count = 0
     this.at(0,0)
@@ -55,6 +63,7 @@ export class Batch {
       mesh.count = 0
       mesh.frustumCulled = false
       mesh.castShadow = mesh.receiveShadow = material===solid
+      if (!this.detailed && material===solid) mesh.material=fast
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       this.scene.add(mesh)
       this.meshes.set(s,mesh)

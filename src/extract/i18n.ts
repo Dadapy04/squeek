@@ -265,6 +265,7 @@ export const DICT = {
   'risk.next': { id: 'Turun dengan {hp} HP. Jarahan {n} koin masih bisa hilang. Barang di lantai ini akan tertinggal.', en: 'Descend with {hp} HP. Loot worth {n} coins stays at risk. Anything left here will be lost.' },
   'risk.reward': { id: 'Incar {name} · Daya {power} / saran {need}', en: 'Target {name} · Power {power} / suggested {need}' },
   'hud.sprint': { id: 'Lari', en: 'Sprint' },
+  'settings.quality': { id: 'Grafis', en: 'Graphics' },
   'settings.controls': { id: 'Kontrol', en: 'Controls' },
   'settings.sens': { id: 'Sensitivitas kamera', en: 'Camera sensitivity' },
   'settings.size': { id: 'Ukuran tombol', en: 'Button size' },
