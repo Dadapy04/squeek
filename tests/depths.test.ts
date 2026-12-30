@@ -16,7 +16,7 @@ import {
   equipBlade,
   freshSave,
   insureHeld,
-  killRun,
+  killRun, lootAtRisk,
   spawnRoster,
   stairsOpen,
   step,
@@ -265,7 +265,10 @@ describe('seven depths', () => {
     run.slain.push(boss.id)
     boss.hp = 0
     expect(stairsOpen(run)).toBe(true)
+    const value = lootAtRisk(run)
+    expect(value).toBeGreaterThan(0)
     expect(descendFloor(run)).toBe(true)
+    expect(lootAtRisk(run)).toBe(value)
     expect(run.depth).toBe(2)
     expect(run.hp).toBe(40 + Math.round(125 * 0.25))
     expect(run.bag.some((stack) => stack.kind === 'scrap')).toBe(true)

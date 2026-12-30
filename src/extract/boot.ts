@@ -29,7 +29,7 @@ import {
   bagLimit,
   buyGoods,
   EXTRACT_TIME,
-  HP_MAX,
+  HP_MAX, lootAtRisk,
   SOUL_CAST,
   refreshBanner,
   soulLow,
@@ -1397,6 +1397,7 @@ function carriedRows(run: NonNullable<ExtractSave['run']>): ResultRow[] {
   if (run.spear) rows.push({ kind: 'tombak', name: '', spear: run.spear, n: 1, value: 0, rarity: run.spear.rarity, brought: true })
   else if (run.blade) rows.push({ kind: 'sword', name: bladeDisplay(run.blade.id, run.blade.name), n: 1, value: run.blade.coins, rarity: run.blade.rarity, brought: true })
   else if (run.sword) rows.push({ kind: 'sword', name: '', live: 'sword', n: 1, value: 0, brought: true })
+  for (const blade of run.foundBlades) rows.push({ kind: 'sword', name: bladeDisplay(blade.id, blade.name), n: 1, value: blade.coins, rarity: blade.rarity, brought: blade.origin === 'stash' })
   for (const spear of run.found ?? []) rows.push({ kind: 'tombak', name: '', spear, n: 1, value: spear.coins ?? 0, rarity: spear.rarity, brought: false })
   if (run.shield != null && run.shield > 0) rows.push({ kind: 'shield', name: '', n: run.shield, value: 0, brought: true })
   for (const stack of run.bag) {
@@ -1506,7 +1507,7 @@ function paintResult(kind: 'extracted' | 'dead', carried: ResultRow[], gained: n
     loot.append(item)
   })
   const fresh = Number.isFinite(gained) ? gained : 0
-  value.textContent = kind === 'extracted' ? t('result.fresh', { n: fresh }) : t('result.noGain')
+  value.textContent = kind === 'extracted' ? t('result.fresh', { n: fresh }) : t('risk.lost', { n: carried.reduce((sum, row) => sum + (row.brought ? 0 : row.value), 0) })
   const rankEl = document.querySelector<HTMLElement>('#resultRank')
   if (rankEl) {
     rankEl.textContent = rank
@@ -1705,6 +1706,8 @@ function paint(): void {
   open.hidden = !near && propNear == null && veinNear == null && !stairsReady
   const needKey = propNear?.kind === 'chest' && propNear.lock === 'key' && (run.keys ?? 0) <= 0
   if (!open.hidden) open.textContent = stairsReady ? t('stairs.down') : needKey ? t('hud.needKey') : propNear?.kind === 'barrel' ? t('hud.fuse') : veinNear ? t('hud.mine') : propNear?.kind === 'chest' ? t('hud.open') : t('hud.open')
+  const risk = lootAtRisk(run)
+  putText('#risk', t('risk.value', { n: risk }))
   const prize = claimTarget(run)
   const shrine = soulNear(run)
   const claim = document.querySelector<HTMLButtonElement>('#claim')!
@@ -1716,7 +1719,7 @@ function paint(): void {
     claim.textContent = t('hud.claimSoul')
   } else if (prize) {
     claim.dataset.kind = prize.kind
-    claim.textContent = full ? t('hud.bagFull') : t('hud.take', { name: LABELS[prize.kind] })
+    claim.textContent = full ? t('hud.bagFull') : t('hud.take', { name: LABELS[prize.kind] }) + ' · ' + (prize.unit?.coins ?? prize.spear?.coins ?? prize.blade?.coins ?? '–')
   }
   const swap = document.querySelector<HTMLButtonElement>('#bagSwap')!
   swap.hidden = shrine || prize == null || !full
