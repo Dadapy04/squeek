@@ -1,7 +1,9 @@
+import { finishes, mantle, velvet } from './finish.ts'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
 
 const shapes = {
+  leftHem:mantle(-1), rightHem:mantle(1),
   pack: new RoundedBoxGeometry(1,1,1,1,0.14),
   metal: new T.SphereGeometry(0.5,24,14),
   masonry: new T.PlaneGeometry().rotateY(Math.PI),
@@ -34,6 +36,7 @@ function loadMasonry() {
     wall.needsUpdate=cheapWall.needsUpdate=true
   })
 }
+let surfaces:ReturnType<typeof finishes>|undefined
 const fast = new T.MeshLambertMaterial()
 const lit = new T.MeshBasicMaterial()
 const thin = new T.MeshBasicMaterial({ transparent:true, opacity:0.34, depthWrite:false })
@@ -58,13 +61,20 @@ export class Batch {
   constructor(scene: T.Scene) { this.scene = scene }
 
   private detailed = true
-  detail(on:boolean) {
-    this.detailed = on
-    for (const mesh of this.meshes.values()) {
-      if (mesh.material===wall || mesh.material===cheapWall) mesh.material=on?wall:cheapWall
-      if (mesh.material===alloy || mesh.material===solid || mesh.material===fast)
-        mesh.material=on?(mesh.geometry===shapes.metal?alloy:solid):fast
-    }
+  private fine = false
+  private material(s:Shape) {
+    if(s==='leftHem'||s==='rightHem') return velvet
+    if(s==='masonry') return this.detailed?wall:cheapWall
+    if(s==='halo'||s==='shade'||s==='pool') return s==='halo'?halo:s==='shade'?shade:thin
+    if(s==='loop'||s==='fire') return lit
+    if(!this.detailed) return fast
+    if(this.fine && (s==='oval'||s==='metal'||s==='pack'||s==='block')) return (surfaces??=finishes())[s]
+    return s==='metal'?alloy:solid
+  }
+  detail(on:boolean, fine:boolean) {
+    this.detailed=on
+    this.fine=fine
+    for(const [shape,mesh] of this.meshes) mesh.material=this.material(shape)
   }
   begin() {
     for (const m of this.meshes.values()) m.count = 0
@@ -80,12 +90,11 @@ export class Batch {
     let mesh = this.meshes.get(s)
     if (!mesh) {
       if (s==='masonry') loadMasonry()
-      const material = s==='masonry'?(this.detailed?wall:cheapWall):s==='halo'?halo:s==='shade'?shade:s==='loop'||s==='fire'?lit:s==='pool'?thin:s==='metal'?alloy:solid
-      mesh = new T.InstancedMesh(shapes[s], material, s==='block'||s==='stone'?1024:512)
+      const material = this.material(s)
+      mesh = new T.InstancedMesh(shapes[s], material, s==='leftHem'||s==='rightHem'?1:s==='block'||s==='stone'?1024:512)
       mesh.count = 0
       mesh.frustumCulled = false
-      mesh.castShadow = mesh.receiveShadow = material===solid || material===alloy
-      if (!this.detailed && mesh.castShadow) mesh.material=fast
+      mesh.castShadow = mesh.receiveShadow = !material.transparent && material!==lit && s!=='masonry'
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       this.scene.add(mesh)
       this.meshes.set(s,mesh)

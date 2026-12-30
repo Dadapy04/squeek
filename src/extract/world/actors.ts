@@ -2,7 +2,7 @@ import { Batch } from './batch.ts'
 import { HUNTER, SWING_TOTAL, SWING_WIND, SWING_ACTIVE, syncCentipede, type Foe, type Run } from '../sim.ts'
 import { cut, foot, thrust } from './motion.ts'
 
-const iron=0x374359, trim=0xffc457, hide=0x663829, scarf=0xcc2e28, steel=0xc8dfed
+const iron=0x414d66, trim=0xffc457, hide=0x74412b, scarf=0xcc2e28, steel=0xc8dfed
 const pi=Math.PI
 type KnightPose = Pick<Run, 'age'|'stepping'|'gait'|'hurt'|'swing'|'spear'|'sword'|'blade'|'shield'|'blocking'|'dodge'|'x'|'y'|'soul'|'backhand'>
 export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, stride=0, guard=0) {
@@ -18,7 +18,7 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   const twist = pose.turn - 0.115*pace + 0.22*guard
   const weight = pose.shift - 1.6*recoil
   const ox=r.x+Math.sin(yaw)*weight, oz=r.y+Math.cos(yaw)*weight
-  const fur = r.hurt > 0 ? 0xff6a52 : 0xe6963b
+  const fur = r.hurt > 0 ? 0xff6a52 : 0xd59558
   b.at(r.x,r.y,yaw)
   b.add('shade',0x010309,0,0.26,-1,42,1,30)
   b.add('shade',0x010309,3,0.24,2,24,1,20)
@@ -58,7 +58,7 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   b.add('rod',hide,0,27,7,6,3,6,0,pi/2)
   b.add('fire',0xfff7cd,0,27,9,5,5,4)
   for (const j of [-1,1]) {
-    b.add('oval',fur,8.6*j,27,0,9.4,9.4,5.4)
+    b.add('oval',fur,8.6*j,27.6,0,9.4,9.8,5.4)
     b.add('oval',0xf0816d,8*j,27,1.6,6.5,6.5,2.2)
     b.add('oval',0x190f13,4.8*j,22.5,6.8,2.2,3.5,2)
     b.add('fire',0xffffff,4.9*j,23,7.8,0.9,1,0.8)
@@ -68,18 +68,8 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   // Split trailing scarf, riveted explorer pack and bedroll.
   b.add('rod',scarf,0,16.3,0,17,4,15)
   for(const j of [-1,1]) {
-    // Tapered cape segments share a hem, with small gait-driven offsets.
-    let y=15, z=-5-0.8*stride
-    for (let i=0;i<4;i++) {
-      const a=0.23+i*0.15+stride*0.21+pose.contact*0.22+j*0.12*twist + (reduce?0:(0.1*pace+0.06*Math.sin(4*t+i))*i/3)
-      const cy=Math.cos(a)*1.78, cz=Math.sin(a)*1.78
-      const width=6.5+i*0.93
-      b.add('pack',i%2?0xb22c2a:0xa32224,j*width*0.535,y-cy,z-cz,width+0.4,4.15,1.1,0,a)
-      b.add('block',trim,j*width,y-cy,z-cz,0.4,4,1,0,a)
-      y-=2*cy
-      z-=2*cz
-      if (i===3) b.add('block',trim,j*width*0.535,y,z,width,0.54,1,0,a)
-    }
+    const a=0.28+0.27*stride+0.18*pose.contact+j*0.1*twist+0.08*pace+Math.sin(t*4+j)*0.048
+    b.add(j<0?'leftHem':'rightHem',0xffffff,0,15.7,-5,1,0.77,1,j*0.07,a)
   }
   b.add('pack',hide,0,12,-8,12.8,10,7)
   b.add('pack',0x9a5632,0,14,-11,13,5,2)
@@ -90,7 +80,12 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
     b.add('block',trim,j*4,12,-12.5,1.8,1.6,0.55)
     b.add('block',hide,j*4,12,-12.9,1,0.8,0.35)
   }
-  b.add('rod',0x368481,0,17,-8,4,14,4,pi/2)
+  b.add('rod',0x526361,0,17,-8,4,14,4,pi/2)
+  for (const j of [-1,1]) {
+    b.add('pack',hide,6.4*j,10.6,-8,3.3,6,5)
+    b.add('block',trim,6.4*j,11.4,-10.7,2.9,0.62,0.4)
+    for(let i=0;i<5;i++) b.add('block',0xd9a66b,j*5.7,12+i*0.86,-12.1,0.24,0.44,0.28)
+  }
   b.add('rod',trim,6.3,10,-11,3,4,3,pace*0.18)
   b.add('fire',0xffd686,6.3,10,-12,2,3,2)
   b.add('halo',0xffac39,6.3,10,-13,10,10,1,0,0,pi)
@@ -123,9 +118,9 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   if (!r.spear) {
     b.add('pack',trim,0,0,5,10,2.2,2)
     b.add('metal',trim,0,0,-5,3,3,3)
-    b.add('block',r.blade?trim:steel,0,0,15,3.6,1.3,19)
-    b.add('gem',steel,0,0,23,3.8,1.5,12)
-    b.add('fire',0xd9f6ff,1.7,0.4,15,0.44,0.4,19)
+    b.add('gem',r.blade?trim:steel,0,0,15,4,1.6,24)
+    b.add('gem',steel,0,0,21,3.4,1.3,15)
+    b.add('fire',0xd9f6ff,0,0.76,15,0.44,0.4,19)
   } else b.add('gem',steel,0,0,tip+29,4,2,13)
   if (!r.spear && !reduce && elapsed>SWING_WIND && elapsed<SWING_WIND+SWING_ACTIVE+0.055) {
     b.at(r.x,r.y,yaw)
