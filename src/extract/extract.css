@@ -1037,3 +1037,7 @@ body, #field, #base, #result, #settings, #overlay, #workshop, #title { font-fami
 #titlePurse { border:1px solid var(--edge); background:var(--glass); border-radius:10px }
 #title #enterMine::before { content:'▷' }
 #base .stash-total { gap:4px }
+
+button, summary, label { touch-action:manipulation }
+#tip[data-at="stick"] { pointer-events:none; bottom:132px }
+#tip[data-at="stick"] button { pointer-events:auto }
