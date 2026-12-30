@@ -1,0 +1,103 @@
+/* Shared icon masks allow a single tint for pressed, idle and depleted states. */
+#attack { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21l5-5m-4-3 7 7M8 13 17 4l4-1-1 5-9 9M3 19l2 2'/%3E%3C/svg%3E") }
+#block { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2 21 6v5q-1 7-9 11-8-4-9-11V6ZM12 6v11'/%3E%3C/svg%3E") }
+#dodge { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5l7 7-7 7m8-14 7 7-7 7'/%3E%3C/svg%3E") }
+#useItem { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3h6v5l4 4v7l-2 2H7l-2-2v-7l4-4ZM7 3h10m-5 8v6m-3-3h6'/%3E%3C/svg%3E") }
+#sprint { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3a1.7 1.7 0 1 0 .01 0M4 10l4-3 5 1 3 4h5m-9-4-3 6 5 2 1 5M8 17l-2 3H2'/%3E%3C/svg%3E") }
+#openBag { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6V4q3-3 6 0v2M5 21V10a7 5 0 0 1 14 0v11ZM8 21v-7h8v7M3 13v5m18-5v5M10 9h4'/%3E%3C/svg%3E") }
+#turn { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10a9 9 0 1 1 1 7M3 4v6h6M9 12h6m-3-3v6'/%3E%3C/svg%3E") }
+#openHome { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 11 12 3l10 8m-17-1v11h5v-7h4v7h5V10'/%3E%3C/svg%3E") }
+#openShop { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 4a6 6 0 0 1-7 8l-8 9-3-3 9-8a6 6 0 0 1 8-8l-5 4 3 3Z'/%3E%3C/svg%3E") }
+#gear { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5v14M16 5v14'/%3E%3C/svg%3E") }
+#open { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 19V9q0-4 4-4h10q4 0 4 4v10ZM3 11h18M10 11v3h4v-3'/%3E%3C/svg%3E") }
+#attack[data-kind=tombak] { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21 16 8m-3-1 8-4-4 8Z'/%3E%3C/svg%3E") }
+#bootSplash {
+  background:radial-gradient(ellipse at 50% 100%,#174745,#061321 70%);
+  color:#ffe2a4; font:950 clamp(26px,5vw,68px) system-ui; text-transform:uppercase;
+  letter-spacing:.03em; text-shadow:0 4px #91501d;
+}
+#bootSplash::after {
+  content:''; position:absolute; top:65%; width:128px; height:3px;
+  background:linear-gradient(90deg,transparent,#8fffe9,transparent);
+  animation:lamp 1.2s ease-in-out infinite alternate;
+}
+@keyframes lamp { to { opacity:.3; transform:scaleX(.55) } }
+#field #bars {
+  background:linear-gradient(#030d19f2,#071220ba 75%,transparent);
+  min-height:calc(46px + var(--safe-t));
+}
+#bars .hud { flex-direction:column-reverse; align-items:flex-start; gap:2px }
+#bars .hud .track { width:100%; height:5px; box-shadow:0 1px 3px #010912 }
+#bars .track i { border-radius:5px }
+#field #bars p { text-shadow:0 1px 3px black }
+#field #bars #misi { border-left:1px solid #f0c77673; padding-left:12px }
+#field #bars #gear, #field #shortcuts button {
+  min-width:44px; min-height:44px; padding:0; border:1px solid #9abcca57; border-radius:14px;
+  color:#ffedc5; background:linear-gradient(150deg,#244457c4,#071525df);
+}
+#field #bars #gear { font-size:0; border-radius:50% }
+#field #shortcuts button { font-size:10px; padding:0 6px }
+#field #shortcuts button::before, #field #bars #gear::before,
+#field #actions :is(#attack,#dodge,#sprint,#block,#useItem,#open)::before {
+  content:''; position:static; display:block; width:19px; height:19px; margin:0 auto 1px;
+  transform:none; background:currentColor; -webkit-mask:var(--icon) center/contain no-repeat;
+  mask:var(--icon) center/contain no-repeat;
+}
+#field #bars #gear::before { width:26px; height:26px }
+#field #actions :is(#attack,#dodge,#sprint,#block,#useItem,#open) {
+  padding:0; background-image:linear-gradient(145deg,#193444c9,#061320d9); background-size:cover;
+  background-position:center; background-color:transparent; color:#fff4db; font-size:10px;
+  box-shadow:inset 0 1px 3px #cbeeff36,0 3px 12px #0008;
+}
+#field #actions #attack {
+  background:radial-gradient(ellipse at 40% 15%,#7f6039df,#2b1f16df);
+  box-shadow:inset 0 0 0 3px #241910, inset 0 0 0 4px #ffdb9077,0 0 18px #edb45338;
+  font-size:12px;
+}
+#field #actions #attack::before { width:32px; height:32px }
+#field #actions #open { background:#8a5520f0 }
+#field #actions button:is(:active,[aria-pressed=true]), #field #shortcuts button:active {
+  background:#126352e0; box-shadow:inset 0 0 0 2px #8efdda; color:white;
+}
+#field #knob { background:radial-gradient(circle at 35% 25%,#81bacacc,#143147b3) }
+#field #minimap { border-color:#f5ce8057; box-shadow:0 2px 12px #0005 }
+#field #lootRisk { background:linear-gradient(90deg,#06101df2,#06101d95); text-shadow:0 2px 3px #000 }
+#field #lootRisk.danger { background:linear-gradient(90deg,#871d25ef,#330c18bd) }
+#field #channel { border:1px solid var(--aqua); box-shadow:0 0 20px #3dffc046 }
+.modal-card, #resultPanel {
+  background:linear-gradient(140deg,#142b39fa,#07111ff7); border:1px solid #cda46594;
+  box-shadow:0 16px 48px #030910ad;
+}
+.modal-head, .modal-foot { border-color:#7397a543 }
+.modal-body { scrollbar-color:#63848e transparent; scrollbar-width:thin }
+.modal-body > * { flex-shrink:0 }
+.modal-card .mix { gap:10px; min-height:32px; font:600 14px system-ui }
+.mix input { accent-color:var(--aqua) }
+.modal-card .bag-slot { border-color:#afced857; background-color:#0a1a28; border-radius:10px }
+.modal-card .bag-meter { border:0; background:#04101b }
+.modal-card .bag-meter, .modal-card .bag-meter i { border-radius:6px }
+@media(min-width:1100px) {
+  #field #bars { gap:16px; padding:var(--safe-t) 18px 0; min-height:calc(60px + var(--safe-t)) }
+  #field #bars p, #field #lootRisk { font-size:14px }
+  #field #bars .track { width:145px; height:7px }
+  #field #shortcuts button { min-width:60px; min-height:52px; font-size:12px }
+}
+@media(max-height:340px) {
+  #field #actions #attack::before { width:25px; height:25px }
+  #field #actions #bagSwap { bottom:106px }
+}
+@media(prefers-reduced-motion:reduce) { #bootSplash::after { animation:none } }
+
+#field #bars #misi { border-radius:0 }
+#field #bossBar { top:calc(var(--hud-top) + 5px); max-width:36vw; background:#230e18ed; border:1px solid #c07649; padding:3px 10px }
+#field #bossBar .track { width:min(80px,8vw) }
+#field #bossBar #bossName { font-size:11px }
+#field #actions button, #field #shortcuts button, #field #minimap, #field #bars #gear { border-color:#e4b86ca1 }
+#field #bars .hud { padding:3px 10px; background:#060e19c7; border:1px solid #e4b86c82; border-radius:10px }
+#field #lootRisk { border:1px solid #e4b86caa; border-radius:9px }
+#field #lootRisk.danger { border-color:#ff816a }
+#field #minimap.big { z-index:7 }
+@media(max-width:680px) {
+  #field #bars .hud { padding:3px 4px }
+  #field #bossBar { top:calc(var(--hud-top) + 49px); max-width:54vw }
+}

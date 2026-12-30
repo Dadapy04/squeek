@@ -212,7 +212,8 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
       if (point.y<85 && (point.x<262+half || point.x>w-215-half)) return
       if (point.x<half || point.x>w-half) return
       ctx.beginPath()
-      ctx.roundRect(point.x-half,point.y-14,half*2,20,6)
+      if (ctx.roundRect) ctx.roundRect(point.x-half,point.y-14,half*2,20,6)
+      else ctx.rect(point.x-half,point.y-14,half*2,20)
       ctx.fill()
       ctx.fillStyle=color
       ctx.fillText(label,point.x,point.y)
