@@ -264,6 +264,8 @@ export const DICT = {
   'risk.stay': { id: 'Cari ekstrak', en: 'Seek exit' },
   'risk.next': { id: 'Turun dengan {hp} HP. Jarahan {n} koin masih bisa hilang. Barang di lantai ini akan tertinggal.', en: 'Descend with {hp} HP. Loot worth {n} coins stays at risk. Anything left here will be lost.' },
   'risk.reward': { id: 'Incar {name} · Daya {power} / saran {need}', en: 'Target {name} · Power {power} / suggested {need}' },
+  'hud.turn': { id: '↻ Kamera', en: '↻ Camera' },
+  'base.account': { id: 'Dompet & peringkat', en: 'Wallet & ranks' },
   'risk.timer': { id: 'Pemburu · {n} dtk', en: 'Hunter · {n}s' },
   'risk.chased': { id: 'DIBURU', en: 'HUNTED' },
   'risk.offer': { id: 'Ambil → diburu dalam {n} dtk', en: 'Take → hunted in {n}s' },
