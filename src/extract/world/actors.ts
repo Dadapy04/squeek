@@ -1,3 +1,4 @@
+import { protectedByRoll, rollPose } from '../roll.ts'
 import { Batch } from './batch.ts'
 import { HUNTER, SWING_TOTAL, syncCentipede, type Foe, type Run } from '../sim.ts'
 import { cut, foot, thrust } from './motion.ts'
@@ -10,7 +11,7 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   const pace = Math.sin(phase)*stride
   const elapsed = SWING_TOTAL-r.swing
   const pose = r.spear ? thrust(r.swing) : cut(elapsed,!!r.backhand)
-  const dodge = Math.sin(pi*r.dodge/0.26)
+  const dodge = r.dodge ? rollPose(r.dodge,reduce).tuck : 0
   const recoil = reduce ? 0 : Math.sin(pi*r.hurt/0.18)
   const bob = reduce ? 0 : 0.52*stride*Math.cos(2*phase)+Math.sin(t*3)*0.14
     -1.8*dodge-0.86*pose.contact-0.8*guard
@@ -19,13 +20,7 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   const weight = pose.shift - 1.6*recoil
   const ox=r.x+Math.sin(yaw)*weight, oz=r.y+Math.cos(yaw)*weight
   const fur = r.hurt > 0 ? 0xff6a52 : 0xd59558
-  b.at(r.x,r.y,yaw)
-  b.add('shade',0x010309,0,0.26,-1,42,1,30)
-  b.add('shade',0x010309,3,0.24,2,24,1,20)
-  if (r.soul?.guard || r.soul?.cast) {
-    b.add('loop',0x8fffea,0,1,0,38,1,38)
-    for(let i=0;i<10;i++) b.add('fire',0x85fffa,Math.cos(i+t*4)*14,2+i*2,Math.sin(i+t*4)*14,2,5,2)
-  }
+  b.at(r.x,r.y,yaw,4*dodge)
   for (const j of [-1,1]) {
     const step=foot(phase,j,stride)
     const z=step.z-j*(1+pose.contact*3+dodge*3)
@@ -69,7 +64,7 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   b.add('rod',scarf,0,16.3,0,17,4,15)
   for(const j of [-1,1]) {
     const a=0.28+0.27*stride+0.18*pose.contact+j*0.1*twist+0.08*pace+Math.sin(t*4+j)*0.048
-    b.add(j<0?'leftHem':'rightHem',0xffffff,0,15.7,-5,1,0.77,1,j*0.07,a)
+    b.add(j<0?'leftHem':'rightHem',0xffffff,0,15.7,-5,1,0.77-0.5*dodge,1,j*0.07,a)
   }
   b.add('pack',hide,0,12,-8,12.8,10,7)
   b.add('pack',0x9a5632,0,14,-11,13,5,2)
@@ -92,7 +87,7 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   for(const j of [-1,1]) b.add('rod',hide,j*4,17,-8,4.4,1,4.4,pi/2)
   // Keep the hand on the grip. Resolve elbows in actor space independently of chest yaw.
   const carry=pace*(1-pose.engaged)
-  const handY=pose.gripY+bob
+  const handY=pose.gripY+bob+4*dodge
   const handZ=pose.gripZ-2.3*carry
   const offX=9-7*guard, offZ=4+8*guard+2.6*carry
   b.at(ox,oz,yaw)
@@ -112,7 +107,7 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   if (!(r.sword || r.blade || r.spear)) return
   const wx=ox+pose.gripX*Math.cos(yaw)+handZ*Math.sin(yaw)
   const wz=oz-pose.gripX*Math.sin(yaw)+handZ*Math.cos(yaw)
-  b.at(wx,wz,yaw+pose.angle,handY,1,pose.pitch+carry*0.11)
+  b.at(wx,wz,yaw+pose.angle,handY,1-0.84*dodge,pose.pitch+carry*0.11)
   const tip=r.spear?22*pose.contact:0
   b.add('rod',hide,0,0,tip,r.spear?1.8:2,r.spear?53:11,2,0,pi/2)
   if (!r.spear) {
@@ -122,6 +117,26 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
     b.add('gem',steel,0,0,21,3.4,1.3,15)
     b.add('fire',0xd9f6ff,0,0.76,15,0.44,0.4,19)
   } else b.add('gem',steel,0,0,tip+29,4,2,13)
+}
+
+export function player(...[b,r,yaw,reduce,...walk]: Parameters<typeof knight>) {
+  const t = reduce ? 0 : r.age
+  b.at(r.x,r.y,yaw)
+  b.add('shade',0x010309,0,0.26,-1,42,1,30)
+  b.add('shade',0x010309,3,0.24,2,24,1,20)
+  if (r.soul?.guard || r.soul?.cast) {
+    b.add('loop',0x8fffea,0,1,0,38,1,38)
+    for(let i=0;i<10;i++) b.add('fire',0x85fffa,Math.cos(i+t*4)*14,2+i*2,Math.sin(i+t*4)*14,2,5,2)
+  }
+  if (!r.dodge) return knight(b,r,yaw,reduce,...walk)
+  const { pitch, tuck } = rollPose(r.dodge,reduce)
+  if (protectedByRoll(r.dodge)) b.add('loop',0xa4efff,0,0.6,0,29,1,29)
+  // Pivot around the packed torso, with the boots and helmet clearing the floor.
+  const radius = 16 - 2*tuck
+  const shift = -radius*Math.sin(pitch)
+  b.at(r.x+Math.sin(yaw)*shift,r.y+Math.cos(yaw)*shift,yaw,
+    radius*(1-Math.cos(pitch)) + 0.9*tuck, 1-0.11*tuck, pitch)
+  b.inFrame(()=>knight(b,{...r,x:0,y:0},0,reduce))
 }
 
 export function monster(b:Batch,f:Foe,r:Run,accent:number,reduce:boolean,occluding=false) {

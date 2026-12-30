@@ -55,6 +55,8 @@ const shade = new T.MeshBasicMaterial({ map, transparent:true, opacity:0.86, dep
 export class Batch {
   private meshes = new Map<Shape,T.InstancedMesh>()
   private root = new T.Object3D()
+  private frame = new T.Matrix4()
+  private local = false
   private part = new T.Object3D()
   private color = new T.Color()
   private scene: T.Scene
@@ -85,6 +87,16 @@ export class Batch {
     this.root.rotation.set(tilt,yaw,0,'YXZ')
     this.root.scale.setScalar(scale)
     this.root.updateMatrix()
+    if (this.local) this.root.matrix.premultiply(this.frame)
+  }
+  /** Pose a rig relative to the current root, leaving ground effects in world space. */
+  inFrame(draw: () => void) {
+    this.frame.copy(this.root.matrix)
+    this.local = true
+    try { draw() } finally {
+      this.local = false
+      this.root.matrix.copy(this.frame)
+    }
   }
   add(s:Shape, tint:number, x:number,y:number,z:number,w:number,h:number,d:number, rz=0,rx=0,ry=0) {
     let mesh = this.meshes.get(s)

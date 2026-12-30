@@ -1,3 +1,4 @@
+import { protectedByRoll, ROLL_COOLDOWN, ROLL_COST, ROLL_TIME, rollTravel } from './roll.ts'
 import { coinsFor, hashText, isCommonUnit, mintUnit, mixSeed, readUnit, type CoinRarity, type ItemOrigin, type ItemUnit } from './coins.ts'
 import { bossLootRarity } from '../../shared/loot-law.ts'
 import { currentLocale, t, type MsgKey } from './i18n.ts'
@@ -240,6 +241,7 @@ export interface Input {
   moveY: number
   attack: boolean
   dodge: boolean
+  rollAim?: number
   interact: boolean
   block: boolean
   use: ItemKind | null
@@ -1500,8 +1502,9 @@ export function threatInFront(run: Run, fromX: number, fromY: number): boolean {
 
 function hurtPlayer(run: Run, amount: number, fromX: number, fromY: number): void {
   if ((run.soul?.guard ?? 0) > 0) return
-  if (run.dodge > 0 || run.hp <= 0) {
-    if (run.dodge > 0) float(run, t('hit.dodge'))
+  if (run.hp <= 0) return
+  if (protectedByRoll(run.dodge)) {
+    float(run, t('hit.dodge'))
     return
   }
   if (run.blocking && run.shield != null && run.shield > 0 && threatInFront(run, fromX, fromY)) {
@@ -1619,7 +1622,6 @@ export function step(run: Run, input: Input, dt: number): StepResult {
   run.stam = Math.min(STAM_MAX, run.stam + 16 * h)
   run.snare = Math.max(0, (run.snare ?? 0) - h)
   run.attackCd = Math.max(0, run.attackCd - h)
-  run.dodge = Math.max(0, run.dodge - h)
   run.dodgeCd = Math.max(0, run.dodgeCd - h)
   run.hurt = Math.max(0, run.hurt - h)
   run.breakFx = Math.max(0, run.breakFx - h)
@@ -1633,6 +1635,13 @@ export function step(run: Run, input: Input, dt: number): StepResult {
   const originX = run.x
   const originY = run.y
   const casting = (run.soul?.cast ?? 0) > 0
+  if (input.dodge && run.dodgeCd <= 0 && run.stam >= ROLL_COST && !casting) {
+    run.stam -= ROLL_COST
+    run.dodge = ROLL_TIME
+    run.dodgeCd = ROLL_COOLDOWN
+    if (input.rollAim != null) run.facing = input.rollAim
+    else if (len > 0.15) run.facing = Math.atan2(input.moveY, input.moveX)
+  }
   if (run.stam >= 28) run.exhausted = false
   run.sprinting = !!input.sprint && !run.exhausted && len > 0.15 && run.stam > 1 &&
     !input.block && !casting && !input.dodge && run.dodge <= 0 && run.swing <= 0
@@ -1648,8 +1657,11 @@ export function step(run: Run, input: Input, dt: number): StepResult {
     run.y += (input.moveY / len) * speed * h
   }
   if (run.dodge > 0) {
-    run.x += Math.cos(run.facing) * 150 * h
-    run.y += Math.sin(run.facing) * 150 * h
+    const left = Math.max(0, run.dodge - h)
+    const travel = rollTravel(left) - rollTravel(run.dodge)
+    run.x += Math.cos(run.facing) * travel
+    run.y += Math.sin(run.facing) * travel
+    run.dodge = left < 1e-9 ? 0 : left
   }
   run.x = Math.max(-ZONE_W / 2 + PLAYER_R, Math.min(ZONE_W / 2 - PLAYER_R, run.x))
   run.y = Math.max(-ZONE_H / 2 + PLAYER_R, Math.min(ZONE_H / 2 - PLAYER_R, run.y))
@@ -1662,12 +1674,6 @@ export function step(run: Run, input: Input, dt: number): StepResult {
   const capeGap = Math.atan2(Math.sin(capeWant - run.cape), Math.cos(capeWant - run.cape))
   run.cape += capeGap * Math.min(1, h * (run.stepping ? 8 : 4))
 
-  if (input.dodge && run.dodgeCd <= 0 && run.stam >= 26 && !casting) {
-    run.stam -= 26
-    run.dodge = 0.26
-    run.dodgeCd = 0.7
-    if (len > 0.15) run.facing = Math.atan2(input.moveY, input.moveX)
-  }
   if (input.aim != null && Number.isFinite(input.aim) && run.dodge <= 0 && !casting) run.facing = input.aim
   if (input.attack) trySwing(run)
   if (run.swing > 0) {

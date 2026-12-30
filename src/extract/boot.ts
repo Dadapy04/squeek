@@ -1,3 +1,4 @@
+import { ROLL_COST } from './roll.ts'
 import { Pad } from './pad.ts'
 import { targets, wayfinder } from './wayfinder.ts'
 import { QualityGovernor, deviceLimit, readQuality } from './world/quality.ts'
@@ -170,7 +171,7 @@ saver.addEventListener('change', () => {
 let save: ExtractSave = loadExtract(storage)
 let picks: Stack[] = []
 let stick = { x: 0, y: 0, active: false }
-const tap = { attack: false, dodge: false, interact: false, claim: false, soul: false, use: null as ItemKind | null }
+const tap = { attack: false, roll: undefined as number | undefined, interact: false, claim: false, soul: false, use: null as ItemKind | null }
 let blocking = false
 let sprint = false
 let bringShield = false
@@ -347,6 +348,7 @@ function pressAttack(): void {
   unlockAudio()
   onSwordPress({
     begin: () => {
+      if (run.dodge > 0) return trySwing(run)
       if (document.pointerLockElement === field) run.facing = -camera.yaw-Math.PI/2
       else if (active3d && !run.stepping && !run.swing) {
         let reach = run.spear ? 64 : 46
@@ -386,7 +388,14 @@ bindTap('#turn', () => {
   if (save.run && !hudOpen) { camera.yaw = Math.PI / 2 - save.run.facing; camera.lift = 0 }
 })
 bindTap('#attack', () => { pressAttack() })
-bindTap('#dodge', () => { tap.dodge = true })
+function pressRoll() {
+  const run = save.run
+  if (!run || hudOpen || titleOpen || outcome || tap.roll != null) return
+  // The thumb may lift or turn the camera before the next simulation tick.
+  const { moveX, moveY } = readMove()
+  tap.roll = Math.hypot(moveX, moveY) > 0.15 ? Math.atan2(moveY, moveX) : run.facing
+}
+bindTap('#dodge', pressRoll)
 const descent = document.querySelector<HTMLDialogElement>('#descent')!
 function interact(): void {
   if (hudOpen || !save.run) return
@@ -1307,7 +1316,8 @@ function clearControls(): void {
   keys.clear()
   releaseBlock()
   resetStick()
-  tap.attack = tap.interact = tap.claim = tap.dodge = tap.soul = false
+  tap.attack = tap.interact = tap.claim = tap.soul = false
+  tap.roll = undefined
   tap.use = null
 }
 window.addEventListener('blur', clearControls)
@@ -1347,7 +1357,7 @@ window.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() === 'c' && save.run) { camera.yaw = Math.PI / 2 - save.run.facing; camera.lift = 0 }
   if (event.key.toLowerCase() === 'j') pressAttack()
   if (event.key.toLowerCase() === 'f') { blocking = true; blockBtn?.setAttribute('aria-pressed', 'true') }
-  if (event.key.toLowerCase() === 'k') tap.dodge = true
+  if (event.key.toLowerCase() === 'k' && !event.repeat) pressRoll()
   if (event.key.toLowerCase() === 'e' && !event.repeat) interact()
   if (event.key.toLowerCase() === 'g') tap.claim = true
   if (event.key.toLowerCase() === 'r') tap.use = 'bandage'
@@ -1390,7 +1400,7 @@ function pollPad(dt:number) {
     camera.lift=Math.min(38,Math.max(-19,camera.lift+pad.tilt*dt*60*camera.sensitivity))
   }
   if(pad.pressed(2)||pad.pressed(7)) pressAttack()
-  if(pad.pressed(1)) tap.dodge=true
+  if(pad.pressed(1)) pressRoll()
   if(pad.pressed(3)) tap.soul=true
   if(pad.pressed(0) && save.run) {
     if(soulNear(save.run)||claimTarget(save.run)) tap.claim=true
@@ -1507,7 +1517,7 @@ function frame(now: number): void {
           }
         }
         tap.attack = false
-        tap.dodge = false
+        tap.roll = undefined
         tap.interact = false
         tap.claim = false
         tap.soul = false
@@ -1794,17 +1804,21 @@ function atFieldStall(run: NonNullable<ExtractSave['run']>): boolean {
   return !!run.chart?.props.some((item) => item.kind === 'vendor' && item.state === 'live' && item.room === run.roomId && Math.hypot(item.x - run.x, item.y - run.y) < PROP_REACH)
 }
 
-function readInput(): Input {
+function readMove() {
   let x = stick.x+pad.x
   let y = stick.y+pad.y
   if (keys.has('w') || keys.has('arrowup')) y -= 1
   if (keys.has('s') || keys.has('arrowdown')) y += 1
   if (keys.has('a') || keys.has('arrowleft')) x -= 1
   if (keys.has('d') || keys.has('arrowright')) x += 1
+  return relativeMove(x,y,active3d?camera.yaw:0)
+}
+
+function readInput(): Input {
   const shrine = save.run != null && soulNear(save.run)
-  const move = relativeMove(x,y,active3d?camera.yaw:0)
+  const move = readMove()
   const aim = active3d && document.pointerLockElement === field ? -camera.yaw-Math.PI/2 : undefined
-  return { ...move, aim, sprint: sprint || pad.down(5) || keys.has('shift'), attack: tap.attack, dodge: tap.dodge, interact: tap.interact && !shrine, block: blocking || pad.down(4) || pad.down(6), use: tap.use, soul: tap.soul }
+  return { ...move, aim, sprint: sprint || pad.down(5) || keys.has('shift'), attack: tap.attack, dodge: tap.roll != null, rollAim: tap.roll, interact: tap.interact && !shrine, block: blocking || pad.down(4) || pad.down(6), use: tap.use, soul: tap.soul }
 }
 
 function putText(selector: string, value: string): void {
@@ -1862,6 +1876,7 @@ function paint(): void {
   putText('#zoneText', zoneLabel(run.zone))
   putText('#bagText', t('hud.bag', { n: carriedCount(run), max: bagLimit(run) }))
   document.querySelector('#sprint')!.setAttribute('aria-pressed',String(sprint || run.sprinting === true))
+  document.querySelector<HTMLButtonElement>('#dodge')!.disabled = run.dodgeCd > 0 || run.stam < ROLL_COST || (run.soul?.cast ?? 0) > 0
   const bagLit = (run.bagPulse ?? 0) > 0
   document.querySelector('#openBag')?.classList.toggle('pulse', bagLit)
   document.querySelector('#bagText')?.classList.toggle('pulse', bagLit)
