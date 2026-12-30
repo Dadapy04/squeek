@@ -7,7 +7,7 @@ import { drawBlockStrip, drawCarryStrip, drawContactSheet, drawDirectionStrip, d
 import { titlePrompt, titleUsesDesktopPrompt } from './title.ts'
 import { clampCenter, followBase, stickVector } from './float-stick.ts'
 import { AUDIO_KEY, playBoom, playFuseTick, playSoulBurst, playSoulCharge, resumeAudio, soulBeat } from './soul-audio.ts'
-import { bedFor, cuesFromDelta, deltaFromSnaps, playBed, playBossFinale, playCue, playRejectClick, playTorchCrackle, readAudioPref as readMix, unlockAudio, writeAudioPref, type Ear } from './game-audio.ts'
+import { bearing, setMasterLevel, effectBus, bedFor, cuesFromDelta, deltaFromSnaps, playBed, playBossFinale, playCue, playRejectClick, playTorchCrackle, readAudioPref as readMix, unlockAudio, writeAudioPref, type Ear } from './game-audio.ts'
 import { blockSecondTap, holdReleased } from './input-lock.ts'
 import { onSwordPress } from './sword-press.ts'
 import { bossTitle, drawChestStrip, drawExtract, drawGallery, drawLootStrip, drawRevealStrip, effectBudgetNow, setEffectBudget, setPaintDt } from './view.ts'
@@ -198,16 +198,23 @@ function requestStageFullscreen(): void {
   }
 }
 
-window.addEventListener('pointerdown', () => { unlockAudio(); resumeAudio(); requestStageFullscreen() }, { once: true })
+let audioStarted = false
+function beginAudio() {
+  audioStarted = true
+  unlockAudio()
+  resumeAudio()
+}
+window.addEventListener('pointerdown', () => { beginAudio(); requestStageFullscreen() }, { once: true, capture:true })
+window.addEventListener('keydown', beginAudio, { once:true, capture:true })
 window.addEventListener('pointerdown', (event) => {
   const el = event.target instanceof Element ? event.target : null
   if (el?.closest('#attack')) return
   if (el?.closest('button')) playCue(el.closest('[data-set-lang]') ? 'ui.lang' : 'ui.tap', mixPref())
 }, true)
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    resumeAudio()
+  if (!document.hidden && audioStarted) {
     unlockAudio()
+    resumeAudio()
   }
 })
 
@@ -480,6 +487,13 @@ document.querySelector('#bagDropAll')!.addEventListener('click', () => dropBag(9
 document.querySelector('#bagUse')!.addEventListener('click', () => useBag())
 bindPress('#openShop', () => openPanel('btn.workshop', 'shop.leadRun'))
 document.querySelector('#openWorkshop')!.addEventListener('click', () => { rememberTip('workshop'); openWorkshop() })
+const masterVol = document.querySelector<HTMLInputElement>('#masterVol')!
+masterVol.value = storage?.getItem('squeek.master') ?? '100'
+setMasterLevel(masterVol.valueAsNumber / 100)
+masterVol.addEventListener('input', () => {
+  setMasterLevel(masterVol.valueAsNumber / 100)
+  storage?.setItem('squeek.master',masterVol.value)
+})
 const musicVol = document.querySelector<HTMLInputElement>('#musicVol')
 const sfxVol = document.querySelector<HTMLInputElement>('#sfxVol')
 function paintMix(): void {
@@ -1130,6 +1144,7 @@ function earOf(run: NonNullable<ExtractSave['run']>): Ear {
 }
 let huntBeat = -1
 function hear(run: ExtractSave['run']): void {
+  if (!audioStarted) return
   const pref = mixPref()
   if (!run || outcome) {
     huntBeat = -1
@@ -1138,9 +1153,13 @@ function hear(run: ExtractSave['run']): void {
     playBed(bedFor({ title: titleOpen, run: false }), pref)
     return
   }
+  const nearby = foeView(run)
+  function pan(f?: { x:number; y:number }) {
+    return f ? bearing(f.x-run!.x, f.y-run!.y, active3d ? camera.yaw : 0) : 0
+  }
   const beat = run.hunt == null || (run.hunt > 0 && lootAtRisk(run) < 18) ? -1 : Math.ceil(run.hunt)
   if (beat !== huntBeat && beat >= 0) {
-    if (beat === 0 || huntBeat === -1) playCue('foe.alert', pref)
+    if (beat === 0 || huntBeat === -1) playCue('foe.alert', pref, undefined, undefined, pan(nearby.find(f=>f.id===HUNTER)))
     if (beat > 0 && beat <= 4) playCue('world.tick', pref)
   }
   huntBeat = beat
@@ -1159,18 +1178,19 @@ function hear(run: ExtractSave['run']): void {
       playBossFinale(run.depth || 1, pref)
       continue
     }
-    playCue(cue, pref)
+    const threat = cue === 'foe.wind' ? nearby.find(f=>f.wind>0) : undefined
+    playCue(cue, pref, undefined, undefined, pan(threat))
   }
   const roomNow = run.chart ? roomAt(run.chart, run.roomId) : null
   if (cues.includes('world.door') && roomNow?.role === 'fast') playCue('world.fast', pref)
-  const near = foeView(run).some((foe) => foe.hp > 0 && (foe.wind > 0 || (foe.heard ?? 0) > 0 || Math.hypot(foe.x - run.x, foe.y - run.y) < 130))
+  const near = nearby.some((foe) => foe.hp > 0 && (foe.wind > 0 || (foe.heard ?? 0) > 0 || Math.hypot(foe.x - run.x, foe.y - run.y) < 130))
   const boss = run.foes.some((foe) => foe.kind === 'boss' && foe.room === run.roomId && foe.hp > 0 && !run.slain.includes(foe.id))
   playBed(bedFor({ run: true, depth: run.depth, combat: near, boss }), pref)
   const warm = (run.chart?.torches ?? []).some((torch) => torch.room === run.roomId && Math.hypot(torch.x - run.x, torch.y - run.y) < 78)
   if (warm) playTorchCrackle(pref)
 }
 function watchSoul(run: NonNullable<ExtractSave['run']>): void {
-  unlockAudio()
+  if (!audioStarted) return
   const next = soulBeat(soulHeard, run.soul?.phase, run.soul?.cast ?? 0, SOUL_CAST)
   if (next.heard === 'live' && soulHeard !== 'live') tone(220, 0.18, 'sine')
   soulHeard = next.heard
@@ -1181,23 +1201,22 @@ function tone(freq: number, seconds: number, type: OscillatorType): void {
   const pref = audioPref()
   if (pref.muted || pref.volume <= 0) return
   try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctx) return
-    const ctx = new Ctx()
+    const output = effectBus()
+    if (!output) return
+    const { ctx, dest } = output
     const now = ctx.currentTime
     const gain = ctx.createGain()
     const peak = Math.min(0.08, 0.09 * pref.volume)
     gain.gain.setValueAtTime(0.0001, now)
     gain.gain.exponentialRampToValueAtTime(peak, now + 0.02)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds)
-    gain.connect(ctx.destination)
+    gain.connect(dest)
     const osc = ctx.createOscillator()
     osc.type = type
     osc.frequency.value = freq
     osc.connect(gain)
     osc.start(now)
     osc.stop(now + seconds)
-    window.setTimeout(() => void ctx.close(), seconds * 1000 + 80)
   } catch {
     /* Audio is feedback only. */
   }
@@ -1206,16 +1225,16 @@ function clink(): void {
   const pref = audioPref()
   if (pref.muted || pref.volume <= 0) return
   try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctx) return
-    const ctx = new Ctx()
+    const output = effectBus()
+    if (!output) return
+    const { ctx, dest } = output
     const now = ctx.currentTime
     const gain = ctx.createGain()
     const peak = Math.min(0.08, 0.09 * pref.volume)
     gain.gain.setValueAtTime(0.0001, now)
     gain.gain.exponentialRampToValueAtTime(peak, now + 0.02)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18)
-    gain.connect(ctx.destination)
+    gain.connect(dest)
     for (const [freq, at] of [[392, 0], [588, 0.07]] as const) {
       const osc = ctx.createOscillator()
       osc.type = 'square'
@@ -1224,7 +1243,6 @@ function clink(): void {
       osc.start(now + at)
       osc.stop(now + at + 0.09)
     }
-    window.setTimeout(() => void ctx.close(), 280)
   } catch {
     /* Audio is optional feedback. A rejection must not undo the repair. */
   }

@@ -257,6 +257,23 @@ type AudioCtor = typeof AudioContext
 type AudioHost = { AudioContext?: AudioCtor; webkitAudioContext?: AudioCtor }
 
 let ctx: AudioContext | null = null
+let masterGain: GainNode | null = null
+let masterLevel = 1
+let sharedNoise: AudioBuffer | null = null
+
+export function setMasterLevel(level:number): void {
+  masterLevel = clamp01(level)
+  if (masterGain && ctx) masterGain.gain.setTargetAtTime(0.8 * masterLevel, ctx.currentTime, 0.012)
+}
+
+export function effectBus() {
+  return ctx && sfxGain ? { ctx, dest:sfxGain } : null
+}
+
+export function bearing(x:number, y:number, yaw:number) {
+  return 0.93 * (x*Math.cos(yaw) - y*Math.sin(yaw)) / Math.max(1,Math.hypot(x,y))
+}
+
 let musicGain: GainNode | null = null
 let sfxGain: GainNode | null = null
 let currentBed = ''
@@ -275,7 +292,8 @@ function context(host: AudioHost | null): AudioContext | null {
       ctx = new Ctor()
     }
     const master = ctx.createGain()
-    master.gain.value = 0.8
+    masterGain = master
+    master.gain.value = 0.8 * masterLevel
     const comp = ctx.createDynamicsCompressor()
     comp.threshold.value = -14
     comp.ratio.value = 8
@@ -298,13 +316,15 @@ export function unlockAudio(host: AudioHost | null = typeof window === 'undefine
 }
 
 function noiseBuffer(audio: AudioContext): AudioBuffer {
+  if (sharedNoise) return sharedNoise
   const buffer = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.4), audio.sampleRate)
   const data = buffer.getChannelData(0)
   for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1
+  sharedNoise = buffer
   return buffer
 }
 
-export function playCue(id: SoundCue, pref: AudioPref, now = typeof performance === 'undefined' ? Date.now() : performance.now(), host: AudioHost | null = typeof window === 'undefined' ? null : window): boolean {
+export function playCue(id: SoundCue, pref: AudioPref, now = typeof performance === 'undefined' ? Date.now() : performance.now(), host: AudioHost | null = typeof window === 'undefined' ? null : window, pan = 0): boolean {
   if (pref.muted || pref.sfx <= 0) return false
   if (!allowSound(id, now, last)) return false
   const audio = context(host)
@@ -328,7 +348,12 @@ export function playCue(id: SoundCue, pref: AudioPref, now = typeof performance 
     gain.gain.linearRampToValueAtTime(Math.max(0.0002, peak), when + (step ? 0.03 : 0.008))
     gain.gain.exponentialRampToValueAtTime(0.0001, when + tone.dur)
   }
-  gain.connect(sfxGain)
+  if (pan && audio.createStereoPanner) {
+    const spatial = audio.createStereoPanner()
+    spatial.pan.value = Math.max(-1, Math.min(1, pan))
+    gain.connect(spatial)
+    spatial.connect(sfxGain)
+  } else gain.connect(sfxGain)
   voices.push({ gain, at: now })
   const osc = audio.createOscillator()
   osc.type = tone.wave
@@ -474,6 +499,9 @@ export function bossPitch(depth: number): number {
 export function resetMix(): void {
   silenceBed()
   ctx = null
+  masterGain = null
+  masterLevel = 1
+  sharedNoise = null
   musicGain = null
   sfxGain = null
   liveOsc = 0
