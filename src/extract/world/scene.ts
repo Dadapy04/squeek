@@ -14,11 +14,13 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
   const context=board.getContext('webgl2',{alpha:true,antialias:false,powerPreference:'high-performance'})
   if (!context) return null
   const renderer=new T.WebGLRenderer({canvas:board, context, alpha:true})
+  renderer.toneMapping=T.ACESFilmicToneMapping
+  renderer.toneMappingExposure=1.12
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(55,1,1,650)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const rocks=new Batch(scene), actors=new Batch(scene)
-  const floor=new T.Mesh<T.PlaneGeometry,T.MeshStandardMaterial|T.MeshLambertMaterial>(new T.PlaneGeometry(454,302),new T.MeshStandardMaterial({color:0x47576b}))
+  const floor=new T.Mesh<T.PlaneGeometry,T.MeshStandardMaterial|T.MeshLambertMaterial>(new T.PlaneGeometry(454,302),new T.MeshStandardMaterial({color:0x47576b, roughness:0.43, metalness:0.21, bumpScale:0.85}))
   floor.rotation.x=-Math.PI/2
   floor.receiveShadow=true
   const sun=new T.DirectionalLight(0xffe5c7,2.3)
@@ -36,7 +38,9 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
   const fog=new T.FogExp2(0x102233,0.0049)
   scene.fog=fog
   scene.background=fog.color
-  scene.add(floor,sky,sun,lantern,rim)
+  // Restrict the extra warm light to the nearest gate on the two upper tiers.
+  const firelight=new T.PointLight(0xff9938,0,140,2)
+  scene.add(floor,sky,sun,lantern,rim,firelight)
   const point=new T.Vector3()
   let lastRoom='', depth=0, wallKey='', heading=0, lastTime=0, prev:Run|null=null
   let fx=0,fz=0
@@ -77,6 +81,13 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     const [rw,rh]=renderSize(level,w,h,window.devicePixelRatio,reducedPixels)
     if(board.width!==rw || board.height!==rh) renderer.setSize(rw,rh,false)
     if (level!==lastQuality) {
+      firelight.visible=profile.shadow>0
+      if (detailedFloor.map) {
+        detailedFloor.map.anisotropy=Math.min(profile.anisotropy,renderer.capabilities.getMaxAnisotropy())
+        detailedFloor.map.needsUpdate=true
+        detailedFloor.bumpMap=profile.shadow?detailedFloor.map:null
+        detailedFloor.needsUpdate=true
+      }
       lastQuality=level
       renderer.shadowMap.enabled=sun.castShadow=profile.shadow>0
       sun.shadow.map?.dispose()
@@ -98,6 +109,7 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
         texture.anisotropy=Math.min(profiles[lastQuality!].anisotropy,renderer.capabilities.getMaxAnisotropy())
         mat.map?.dispose()
         mat.map=fallbackFloor.map=texture
+        mat.bumpMap=profiles[lastQuality!].shadow?texture:null
         fallbackFloor.needsUpdate=true
         mat.color.setHex(0xffffff)
         mat.needsUpdate=true
@@ -130,8 +142,19 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
       cavern(rocks,r,camera.position.x,camera.position.z,low)
       wallKey=key
     }
-    sky.intensity=r.gloom?0.38:1.7
-    sun.intensity=r.gloom?0.3:2.1
+    const room=r.chart && roomAt(r.chart,r.roomId)
+    firelight.intensity=0
+    let nearest=Infinity
+    if (firelight.visible) for(const door of room?.doors??[]) {
+      const p=doorPad(door.dir)
+      const score=(p.x-r.x)**2+(p.y-r.y)**2
+      if (score>=nearest) continue
+      nearest=score
+      firelight.position.set(p.x,27,p.y)
+      firelight.intensity=r.gloom?800:5100+Math.sin(time*5)*190
+    }
+    sky.intensity=r.gloom?0.38:1.48
+    sun.intensity=r.gloom?0.3:1.93
     fog.density=r.gloom?0.008:0.0034
     lantern.position.set(r.x-10*x,33,r.y-10*z)
     lantern.color.setHex(r.hurt?0xff381a:r.channel?0x7dffcd:0xffb76a)
@@ -160,6 +183,13 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
       const b=(i*163)%300-150
       actors.add('fire',i%2?accent:0xffd691,a,(i*17+time*4)%65,b,0.64,1.2,0.64)
     }
+    if (!low && !reduced.matches && (r.depth===2 || r.depth===6)) {
+      // Rain through the roots and condensation under the frozen canopy.
+      for (let i=1;i<=24;i++) {
+        const h=78-(i*41+time*82)%78
+        actors.add('fire',0x78bccf,(i*71)%218-109,h,(i*107)%282-141,0.27,4,0.27)
+      }
+    }
     actors.finish()
     renderer.render(scene,camera)
     board.dataset.calls=String(renderer.info.render.calls)
@@ -181,7 +211,6 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
       ctx.fillStyle=color
       ctx.fillText(label,point.x,point.y)
     }
-    const room=r.chart && roomAt(r.chart,r.roomId)
     if (room?.role==='extract'||room?.role==='fast'||r.zone==='pangkalan') {
       if(!r.channel && project(0,10,-80)) tag(t('result.extract'),'#8fffc1')
     }
