@@ -1,3 +1,4 @@
+import { swordTrail } from './trail.ts'
 import { blasts } from './blast.ts'
 import { profiles, renderSize, type Level } from './quality.ts'
 import * as T from 'three'
@@ -18,6 +19,7 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1.12
   const scene=new T.Scene()
+  const trail=swordTrail(scene)
   const camera=new T.PerspectiveCamera(55,1,1,650)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const rocks=new Batch(scene), actors=new Batch(scene)
@@ -203,6 +205,7 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
         rim.position.set(f.x,22,f.y)
       }
     }
+    trail(r,heading,reduced.matches)
     blasts(actors,r,yaw,low,reduced.matches)
     const core=r.soul?.center, boom=r.booms?.at(-1)
     if (core && core.room===r.roomId && r.soul!.embers>0) {

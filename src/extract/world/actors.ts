@@ -1,5 +1,5 @@
 import { Batch } from './batch.ts'
-import { HUNTER, SWING_TOTAL, SWING_WIND, SWING_ACTIVE, syncCentipede, type Foe, type Run } from '../sim.ts'
+import { HUNTER, SWING_TOTAL, syncCentipede, type Foe, type Run } from '../sim.ts'
 import { cut, foot, thrust } from './motion.ts'
 
 const iron=0x414d66, trim=0xffc457, hide=0x74412b, scarf=0xcc2e28, steel=0xc8dfed
@@ -122,20 +122,6 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
     b.add('gem',steel,0,0,21,3.4,1.3,15)
     b.add('fire',0xd9f6ff,0,0.76,15,0.44,0.4,19)
   } else b.add('gem',steel,0,0,tip+29,4,2,13)
-  if (!r.spear && !reduce && elapsed>SWING_WIND && elapsed<SWING_WIND+SWING_ACTIVE+0.055) {
-    b.at(r.x,r.y,yaw)
-    // Sample the previous 55 ms of the actual tip path, including the return stroke.
-    for(let i=0;i<14;i++) {
-      const at=elapsed-i*0.004
-      if (at<SWING_WIND || at>SWING_WIND+SWING_ACTIVE) continue
-      const p=cut(at,!!r.backhand)
-      const reach=29*Math.cos(p.pitch)
-      const x=p.gripX+reach*Math.sin(p.angle), z=p.shift+p.gripZ+reach*Math.cos(p.angle)
-      const y=p.gripY+bob-29*Math.sin(p.pitch)
-      b.add('fire',i<4?0xfffcdb:r.blade?0xffb142:0x69dfff,x,y,z,7,2.3-i*0.15,2,0,0,p.angle)
-      if (i%3===0) b.add('halo',r.blade?trim:0x43aef6,x,y,z,10,8,1,0,0,-yaw)
-    }
-  }
 }
 
 export function monster(b:Batch,f:Foe,r:Run,accent:number,reduce:boolean,occluding=false) {
