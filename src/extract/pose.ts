@@ -5,6 +5,7 @@ import { SHIELD_MAX, SWING_ACTIVE, SWING_REACH, SWING_TOTAL, SWING_WIND, bladeOf
 export interface HeroPose {
   facing: number
   gait: number
+  stride?: number
   stepping: boolean
   swing: number
   backhand?: boolean
@@ -99,12 +100,14 @@ export function drawHero(ctx: Pen, footX: number, footY: number, scale: number, 
   const dir = quarter(pose.facing)
   const guard = noteBlock(pose)
   const brace = guard.raise
-  const bob = (pose.stepping ? Math.abs(Math.sin(pose.gait)) * 1.4 : Math.sin(pose.age * 2) * 0.35) + (pose.dodge > 0 ? -1 : 0)
-  const stride = pose.stepping ? Math.sin(pose.gait) * 3.6 : 0
-  const liftL = pose.stepping ? Math.max(0, Math.sin(pose.gait)) * 5 : 0
-  const liftR = pose.stepping ? Math.max(0, -Math.sin(pose.gait)) * 5 : 0
+  const amount = pose.stride ?? Number(pose.stepping)
+  const pace = Math.sin(pose.gait) * amount
+  const bob = Math.abs(pace) * 1.4 + Math.sin(pose.age * 2) * 0.35 * (1 - amount) + (pose.dodge > 0 ? -1 : 0)
+  const stride = pace * 3.6
+  const liftL = Math.max(0, pace) * 5
+  const liftR = Math.max(0, -pace) * 5
   const lag = Math.atan2(Math.sin(pose.cape - pose.facing - Math.PI), Math.cos(pose.cape - pose.facing - Math.PI))
-  const capeX = Math.sin(lag) * 5 + (pose.stepping ? Math.sin(pose.gait) * 1.5 : 0)
+  const capeX = Math.sin(lag) * 5 + pace * 1.5
   const hurt = pose.hurt > 0 && Math.floor(pose.hurt * 24) % 2 === 0
   const s = scale
   const thrustingNow = pose.weapon === 'spear' && pose.swing > 0
@@ -207,7 +210,7 @@ export function drawHero(ctx: Pen, footX: number, footY: number, scale: number, 
         hurt, broken,
       })
     } else {
-      const off = pose.stepping ? Math.sin(pose.gait + Math.PI) * 4 : 0
+      const off = -pace * 4
       put(dir === 'w' ? 3 : -8, -18 - Math.abs(off), 3, 7, ARMOR)
     }
   }

@@ -1,37 +1,41 @@
 import { protectedByRoll, rollPose } from '../roll.ts'
 import { Batch } from './batch.ts'
-import { HUNTER, SWING_TOTAL, syncCentipede, type Foe, type Run } from '../sim.ts'
+import { HUNTER, SWING_TOTAL, visualSwing, syncCentipede, type Foe, type Run } from '../sim.ts'
 import { cut, foot, thrust } from './motion.ts'
 
 const iron=0x414d66, trim=0xffc457, hide=0x74412b, scarf=0xcc2e28, steel=0xc8dfed
 const pi=Math.PI
-type KnightPose = Pick<Run, 'age'|'stepping'|'gait'|'hurt'|'swing'|'spear'|'sword'|'blade'|'shield'|'blocking'|'dodge'|'x'|'y'|'soul'|'backhand'>
-export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, stride=0, guard=0) {
+type KnightPose = Pick<Run, 'age'|'stepping'|'gait'|'hurt'|'swing'|'spear'|'sword'|'blade'|'shield'|'blocking'|'dodge'|'x'|'y'|'soul'|'backhand'|'lastSlash'>
+export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, stride=0, guard=0, side=0, forward=1) {
   const t = reduce ? 0 : r.age
-  const pace = Math.sin(phase)*stride
-  const elapsed = SWING_TOTAL-r.swing
+  const pace = Math.cos(phase)*stride
+  const sway = Math.sin(phase)*stride*0.68
+  const elapsed = SWING_TOTAL-visualSwing(r)
   const pose = r.spear ? thrust(r.swing) : cut(elapsed,!!r.backhand)
   const dodge = r.dodge ? rollPose(r.dodge,reduce).tuck : 0
   const recoil = reduce ? 0 : Math.sin(pi*r.hurt/0.18)
-  const bob = reduce ? 0 : 0.52*stride*Math.cos(2*phase)+Math.sin(t*3)*0.14
+  const bob = reduce ? 0 : -0.52*stride*Math.cos(2*phase)+Math.sin(t*3)*0.14
     -1.8*dodge-0.86*pose.contact-0.8*guard
-  const lean = 0.087*stride+0.36*dodge+0.09*pose.contact-0.12*recoil
+  const lean = 0.087*stride*forward+0.36*dodge+0.09*pose.contact-0.12*recoil
   const twist = pose.turn - 0.115*pace + 0.22*guard
   const weight = pose.shift - 1.6*recoil
-  const ox=r.x+Math.sin(yaw)*weight, oz=r.y+Math.cos(yaw)*weight
+  const ox=r.x+Math.sin(yaw)*weight+Math.cos(yaw)*sway
+  const oz=r.y+Math.cos(yaw)*weight-Math.sin(yaw)*sway
   const fur = r.hurt > 0 ? 0xff6a52 : 0xd59558
   b.at(r.x,r.y,yaw,4*dodge)
   for (const j of [-1,1]) {
     const step=foot(phase,j,stride)
-    const z=step.z-j*(1+pose.contact*3+dodge*3)
+    const z=step.z*forward-j*(1+pose.contact*3+dodge*3)
     const ankle=2+step.lift
     const knee=2.4+z*0.55+step.lift*0.62+weight*0.5
     const hip=3.5*j
-    b.link(iron,hip,9+bob,weight,hip,5.5,knee,4.7)
-    b.link(hide,hip,5.5,knee,hip,ankle,z,4.6)
-    b.add('metal',iron,hip,5.3,knee,5.1,4.2,5.6)
-    b.add('pack',hide,hip,ankle,z+0.7,5.4,3.5,7.4,0,step.pitch)
-    b.add('pack',0x211c22,hip,ankle-1.25,z+0.7,5.5,1.3,7.6,0,step.pitch)
+    const toe=hip+step.z*side*0.34
+    const joint=(hip+sway+toe)*0.5
+    b.link(iron,hip+sway,9+bob,weight,joint,5.5,knee,4.7)
+    b.link(hide,joint,5.5,knee,toe,ankle,z,4.6)
+    b.add('metal',iron,joint,5.3,knee,5.1,4.2,5.6)
+    b.add('pack',hide,toe,ankle,z+0.7,5.4,3.5,7.4,0,step.pitch)
+    b.add('pack',0x211c22,toe,ankle-1.25,z+0.7,5.5,1.3,7.6,0,step.pitch)
   }
   b.at(ox,oz,yaw+twist,bob,1,lean)
   b.add('oval',iron,0,11,0,14,15,10)
@@ -136,7 +140,8 @@ export function player(...[b,r,yaw,reduce,...walk]: Parameters<typeof knight>) {
   const shift = -radius*Math.sin(pitch)
   b.at(r.x+Math.sin(yaw)*shift,r.y+Math.cos(yaw)*shift,yaw,
     radius*(1-Math.cos(pitch)) + 0.9*tuck, 1-0.11*tuck, pitch)
-  b.inFrame(()=>knight(b,{...r,x:0,y:0},0,reduce))
+  const [phase, stride=0, guard=0, side, forward] = walk
+  b.inFrame(()=>knight(b,{...r,x:0,y:0},0,reduce,phase,stride*(1-tuck),guard*(1-tuck),side,forward))
 }
 
 export function monster(b:Batch,f:Foe,r:Run,accent:number,reduce:boolean,occluding=false) {

@@ -11,7 +11,7 @@ import { doorPad, nextExitDoor, onDoor, roomAt, type Dir } from './dungeon.ts'
 import { drawThemeMotes, paintThemePlate, themeKit } from './tilesets.ts'
 import { foeCanvas, hasFoeSprite } from './foe-sprites.ts'
 import { blitMotif, interactable, mapLabel, spriteIdFor } from './map-sprites.ts'
-import { BLAST_RADIUS, EXTRACT_ZONE, FOE_SPOTS, NEST_DOOR, SOUL_CAST, SOUL_RADIUS, STAIRS, SWING_REACH, ZONE_H, ZONE_W, claimTarget, depthMods, foeView, isSlowed, isSpecial, lootTitle, nestGap, runCrates, slowPixels, slowZones, stairsOpen, syncCentipede, swordAim, type Drop, type Foe, type Run, type SlowZone } from './sim.ts'
+import { BLAST_RADIUS, EXTRACT_ZONE, FOE_SPOTS, NEST_DOOR, SOUL_CAST, SOUL_RADIUS, STAIRS, SWING_REACH, ZONE_H, ZONE_W, claimTarget, depthMods, foeView, isSlowed, isSpecial, lootTitle, nestGap, runCrates, slowPixels, slowZones, stairsOpen, syncCentipede, swordAim, visualSwing, type Drop, type Foe, type Run, type SlowZone } from './sim.ts'
 
 interface Puff {
   x: number
@@ -280,10 +280,11 @@ export function drawExtract(
     ctx.translate(-hero.x, 14 * scale - hero.y)
   }
   drawHero(ctx, hero.x, hero.y, scale, {
-    facing: run.facing,
-    gait: run.gait,
+    facing: motionReduced() ? run.facing : run.bodyFacing ?? run.facing,
+    gait: run.stridePhase ?? run.gait,
+    stride: run.stride,
     stepping: run.stepping,
-    swing: run.swing,
+    swing: visualSwing(run),
     backhand: run.backhand,
     sword: run.sword || run.spear != null || run.blade != null,
     weapon: run.spear ? 'spear' : 'sword',

@@ -91,7 +91,7 @@ export function spearExtension(elapsed: number, thrusting: boolean): number {
   }
   const span = Math.max(0.01, SPEAR_TOTAL - SPEAR_WIND - SPEAR_ACTIVE)
   const k = Math.min(1, (elapsed - SPEAR_WIND - SPEAR_ACTIVE) / span)
-  return 1 + (rest - 1) * k * k
+  return 1 + (rest - 1) * k * k * (3 - 2 * k)
 }
 
 /** Body slides back on the wind-up and forward with the lunge, in world pixels. */
@@ -105,7 +105,7 @@ export function spearBodyShift(elapsed: number, thrusting: boolean): number {
   }
   const span = Math.max(0.01, SPEAR_TOTAL - SPEAR_WIND - SPEAR_ACTIVE)
   const k = Math.min(1, (elapsed - SPEAR_WIND - SPEAR_ACTIVE) / span)
-  return 8 * (1 - k)
+  return 8 * (1 - k * k * (3 - 2 * k))
 }
 
 /** Crit is about 30%. The salt is the caller's choice so tests can force either result. */

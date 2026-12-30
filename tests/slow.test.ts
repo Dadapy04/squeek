@@ -5,6 +5,8 @@ const still: Input = { moveX: 0, moveY: 0, attack: false, dodge: false, interact
 const right: Input = { ...still, moveX: 1 }
 
 function travel(run: NonNullable<ReturnType<typeof freshSave>['run']>, frames: number): number {
+  // Measure steady terrain speed independently of the acceleration from rest.
+  run.velocityX = 92
   const start = run.x
   for (let i = 0; i < frames; i += 1) step(run, right, 0.05)
   return run.x - start

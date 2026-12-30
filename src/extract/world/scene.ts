@@ -45,8 +45,8 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
   const firelight=new T.PointLight(0xff9938,0,140,2)
   scene.add(floor,sky,sun,lantern,rim,firelight)
   const point=new T.Vector3()
-  let lastRoom='', depth=0, wallKey='', heading=0, lastTime=0, prev:Run|null=null
-  let fx=0,fz=0,prevX=0,prevZ=0,phase=0,stride=0,guard=0
+  let lastRoom='', depth=0, wallKey='', lastTime=0, prev:Run|null=null
+  let fx=0,fz=0,guard=0,side=0,forward=1
   const loader=new T.TextureLoader()
   const frustum=new T.Frustum()
   const viewProjection=new T.Matrix4()
@@ -134,15 +134,15 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     const jump=r!==prev || lastRoom!==nextRoom || r.age<lastTime
     const dt= Math.min(0.06,Math.max(0,r.age-lastTime))
     const ease=jump || reduced.matches ? 1 : 1-Math.exp(-dt*17)
-    const target=Math.PI/2-r.facing
-    heading+=Math.atan2(Math.sin(target-heading),Math.cos(target-heading))*(r.swing||r.blocking?1:ease)
-    const moved=jump?0:Math.min(126*dt,Math.hypot(r.x-prevX,r.y-prevZ))
-    prevX=r.x
-    prevZ=r.y
-    const walking=r.stepping && !jump && !reduced.matches
-    const speed=walking && dt>0 ? moved/dt : 0
-    if (walking) phase+=moved*(r.sprinting?0.126:0.139)
-    stride+=((speed/97)-stride)*ease
+    const heading=Math.PI/2-(reduced.matches ? r.facing : r.bodyFacing ?? r.facing)
+    const phase=r.stridePhase ?? 0
+    const stride=reduced.matches || jump ? 0 : r.stride ?? 0
+    // Resolve the actual path in the torso's frame, including aimed sidesteps.
+    const delta=heading+(r.moveHeading ?? r.facing)
+    if (r.stepping || jump) {
+      side+=(Math.cos(delta)-side)*ease
+      forward+=(Math.sin(delta)-forward)*ease
+    }
     guard+=(Number(r.blocking)-guard)*ease
     fx+=(r.x-fx)*ease
     fz+=(r.y-fz)*ease
@@ -191,7 +191,7 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     rim.position.set(r.x-64*x,31,r.y-64*z)
     actors.begin()
     encounters(actors,r,yaw,time,accent)
-    knight(actors,r,heading,reduced.matches,phase,stride,guard)
+    knight(actors,r,heading,reduced.matches,phase,stride,guard,side,forward)
     const foes=foeView(r)
     for(const f of foes) {
       const behind=(f.x-r.x)*x+(f.y-r.y)*z
