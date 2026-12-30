@@ -1,6 +1,7 @@
 import * as T from 'three'
 
 const shapes = {
+  masonry: new T.PlaneGeometry().rotateY(Math.PI),
   block: new T.BoxGeometry(),
   stone: new T.DodecahedronGeometry(0.56),
   oval: new T.SphereGeometry(0.5, 12, 8),
@@ -14,19 +15,33 @@ const shapes = {
   halo: new T.PlaneGeometry(),
 }
 type Shape = keyof typeof shapes
-const solid = new T.MeshStandardMaterial({ roughness:0.76, metalness:0.12, flatShading:true })
+const solid = new T.MeshStandardMaterial({ roughness:0.56, metalness:0.12 })
+const wall = new T.MeshStandardMaterial({roughness:0.88, metalness:0.04, bumpScale:1.55})
+const cheapWall = new T.MeshLambertMaterial()
+let loading = false
+function loadMasonry() {
+  if (loading) return
+  loading=true
+  new T.TextureLoader().load(new URL('./masonry.webp',import.meta.url).href, texture=>{
+    texture.colorSpace=T.SRGBColorSpace
+    texture.wrapS=texture.wrapT=T.RepeatWrapping
+    texture.repeat.set(1.5,1)
+    wall.map=wall.bumpMap=cheapWall.map=texture
+    wall.needsUpdate=cheapWall.needsUpdate=true
+  })
+}
 const fast = new T.MeshLambertMaterial()
 const lit = new T.MeshBasicMaterial()
 const thin = new T.MeshBasicMaterial({ transparent:true, opacity:0.34, depthWrite:false })
 const pixels = new Uint8Array(64*64*4)
 for (let i=0; i<4096; i++) {
   const d = Math.hypot(i%64-31.5,Math.floor(i/64)-31.5)/32
-  pixels.set([255,255,255, Math.round(255 * Math.max(0,1-d)**2)],i*4)
+  pixels.set([255,255,255, Math.round(255 * Math.max(0,1-d*d)**3)],i*4)
 }
 const map = new T.DataTexture(pixels,64,64)
 map.magFilter = T.LinearFilter
 map.needsUpdate = true
-const halo = new T.MeshBasicMaterial({ map, transparent:true, blending:T.AdditiveBlending, depthWrite:false })
+const halo = new T.MeshBasicMaterial({ map, transparent:true, opacity:0.42, blending:T.AdditiveBlending, depthWrite:false })
 const shade = new T.MeshBasicMaterial({ map, transparent:true, opacity:0.86, depthWrite:false })
 
 /** One draw per silhouette. Bones pose in local space, simulation stays in X/Z. */
@@ -42,6 +57,7 @@ export class Batch {
   detail(on:boolean) {
     this.detailed = on
     for (const mesh of this.meshes.values()) {
+      if (mesh.material===wall || mesh.material===cheapWall) mesh.material=on?wall:cheapWall
       if (mesh.material===solid || mesh.material===fast) mesh.material=on?solid:fast
     }
   }
@@ -58,7 +74,8 @@ export class Batch {
   add(s:Shape, tint:number, x:number,y:number,z:number,w:number,h:number,d:number, rz=0,rx=0,ry=0) {
     let mesh = this.meshes.get(s)
     if (!mesh) {
-      const material = s==='halo'?halo:s==='shade'?shade:s==='loop'||s==='fire'?lit:s==='pool'?thin:solid
+      if (s==='masonry') loadMasonry()
+      const material = s==='masonry'?(this.detailed?wall:cheapWall):s==='halo'?halo:s==='shade'?shade:s==='loop'||s==='fire'?lit:s==='pool'?thin:solid
       mesh = new T.InstancedMesh(shapes[s], material, s==='block'||s==='stone'?1024:512)
       mesh.count = 0
       mesh.frustumCulled = false

@@ -24,6 +24,27 @@ export function cavern(b:Batch,r:Run,camX:number,camZ:number,lite:boolean) {
     b.at(edge*x,edge*z,rot)
     const door = room?.doors.find(d=>d.dir===side)
     const behind = camX*x+camZ*z > edge-4
+    if (!behind) {
+      // Two retaining walls separated by a playable gallery opening.
+      const inner=door?29:0
+      for (const j of [-1,1]) {
+        const span=half+32-inner
+        b.add('masonry',0xabb3ca,j*(inner+span/2),42,17,span,104,1)
+        const post=j*(half-14)
+        b.add('block',wood,post,38,7,8,78,8)
+        b.add('block',wood,post-j*12,56,6,6,42,7,0.75*j)
+        for(const height of [6,39,68]) b.add('block',brass,post,height,7,9,2,9)
+      }
+      b.add('block',wood,0,69,7,half*2+18,10,10)
+      b.add('block',0x352128,0,62,9,half*2,3,9)
+      if (door) {
+        b.add('masonry',slate,0,77,17,59,48,1)
+        for(let i=1;i<=3;i++) {
+          for(const j of [-1,1]) b.add('block',wood,j*26,23,i*21,4,49,4)
+          b.add('block',wood,0,46,i*21,58,5,4)
+        }
+      }
+    }
     for (let i=-half+10;i<half;i+=20) {
       const size = 25+rand()*32
       const lean = rand()-0.5
@@ -31,15 +52,14 @@ export function cavern(b:Batch,r:Run,camX:number,camZ:number,lite:boolean) {
       const gap = door && Math.abs(i)<36
       if (!gap) b.add('block',slate,i,0,1,19.7,5,7,lean*0.1)
       if (behind) continue
-      b.add('stone',dark,i*2,-8,110,108,size*5,98,lean,0.3)
-      b.add('point',slate,i*2,69,100,20,106,20,Math.PI+lean)
+      if (!lite && !gap) b.add('point',slate,i,69,13,11,39,15,Math.PI+lean)
       if (gap) {
         b.add('block',dark,i,6,65,27,65,5)
         continue
       }
-      b.add('stone',tint,i,2,19,45,size,42,lean,lean)
+      b.add('stone',tint,i,1,13,32,size*0.52,24,lean,lean)
       b.add('stone',slate,i,1,6,16,15,16,lean)
-      if ((i+half-10)%60===0) {
+      if ((i+half-10)%80===0) {
         for (let j=-1;j<=1;j++) {
           const h = j===0?size:size*0.67
           if (r.depth===3 || r.depth===2) {
@@ -49,12 +69,17 @@ export function cavern(b:Batch,r:Run,camX:number,camZ:number,lite:boolean) {
             b.add('gem',j===0?glow:slate,i+j*8,h*0.37,8,12,h,13,-j*0.29)
           }
         }
-        b.add('fire',glow,i,size*0.43,2,7,size*0.72,9)
+        b.add('fire',glow,i,size*0.34,1,6,size*0.47,7)
+        b.add('halo',glow,i,1,-2,37,32,1,0,-Math.PI/2)
         b.add('halo',glow,i,size*0.5,-3,66,66,1,0,0,Math.PI)
       }
       if (!lite) {
-        b.add('stone',dark,i,29,44,56,94,51,lean)
-        b.add('stone',slate,i,88,43,70,46,87,lean)
+        if (r.depth===2 || r.depth===3) {
+          for(let j=-2;j<=2;j++) {
+            b.add('gem',j%2?0x499365:0x244939,i+j*2,6,1,4,13+lean*8,3,-j*0.44)
+          }
+          if (r.depth===2) b.add('rod',0x526633,i,49,7,2,31+lean*18,2,lean/3)
+        }
         if (r.depth===6) b.add('rod',0xb3cdeb,i,38,2,0.9,55,0.9,0.8)
         if (r.depth===4) b.add('rod',glow,i,27,5,14,3,14,0,Math.PI/2)
         if (r.depth===7) b.add('point',0xffd69f,i,15,3,9,35,9,lean)
@@ -70,9 +95,13 @@ export function cavern(b:Batch,r:Run,camX:number,camZ:number,lite:boolean) {
       b.add('block',0xa75b2d,j*30,27,4,8,58,9)
       b.add('block',wood,j*24,43,3,6,29,8,j*0.8)
       for(const y of [5,34,53]) b.add('block',brass,j*30,y,4,9,3,10)
-      b.add('block',0x281b21,j*29,25,-2,6,10,5)
-      b.add('fire',color,j*29,25,-5,5,10,5)
-      b.add('halo',color,j*29,25,-7,48,48,1,0,0,Math.PI)
+      // Lantern cage and light spill.
+      b.add('rod',brass,j*29,37,-4,1,20,1)
+      b.add('rod',0x211718,j*29,27,-5,7,10,6)
+      for(const y of [22,32]) b.add('rod',brass,j*29,y,-5,8,1.5,8)
+      for(const offset of [-2,0,2]) b.add('fire',color,j*29+offset,27,-8,2.6,9,3)
+      b.add('halo',color,j*29,27,-10,47,50,1,0,0,Math.PI)
+      b.add('halo',color,j*29,0.35,-13,26,58,1,0,-Math.PI/2)
     }
     if (!behind) {
       b.add('block',wood,0,54,4,79,8,11)
