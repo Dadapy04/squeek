@@ -40,9 +40,19 @@ function chest(b:Batch,x:number,z:number,opened:boolean,rare=false) {
   b.at(x,z)
   b.add('shade',0x030509,0,0.15,0,44,1,38)
   b.add('block',rare?0x5b3072:wood,0,5,0,20,10,14)
-  b.add('block',iron,0,opened?14:11,opened?-6:0,21,opened?10:4,opened?3:15)
-  for(const i of [-1,1]) b.add('block',opened?iron:gold,i*7,6,0,2,12,15)
-  b.add('block',gold,0,8,7,5,5,2)
+  b.add('block',iron,0,0.8,0,21,1.6,15)
+  if (opened) {
+    b.add('block',iron,0,14,-6,21,10,3)
+    b.add('block',0x1b1423,0,10,0,17,0.3,12)
+  } else {
+    b.add('rod',iron,0,10,0,8,21,14,Math.PI/2)
+    for(const i of [-1,1]) b.add('rod',gold,i*7,10,0,8.6,1.7,15,Math.PI/2)
+  }
+  for(const i of [-1,1]) {
+    b.add('block',opened?iron:gold,i*7,5,0,1.6,10,15)
+    b.add('block',gold,0,8,i*7,5,5,2)
+    b.add('block',iron,0,8,i*8,1.4,2.5,0.4)
+  }
   if (!opened) b.add('fire',rare?0xff93eb:gold,0,19,0,5,8,5)
 }
 
@@ -83,7 +93,10 @@ export function encounters(b:Batch,r:Run,angle:number,time:number,accent:number)
       case 'barrel':
         if (p.fuse) circle(b,p.x,p.y,BLAST_RADIUS,flame)
         b.add('rod',0xb93622,0,8,0,13,16,13)
-        for(const y of [3,13]) b.add('rod',iron,0,y,0,14,2,14)
+        for(const y of [3,13]) {
+          b.add('rod',iron,0,y,0,14,2,14)
+          b.add('rod',gold,0,y+1,0,14.2,0.42,14.2)
+        }
         b.add('fire',p.fuse?flame:gold,0,17,0,4,5,4)
         break
       case 'lever': case 'shrine': case 'vendor':

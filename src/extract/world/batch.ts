@@ -1,6 +1,9 @@
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
 
 const shapes = {
+  pack: new RoundedBoxGeometry(1,1,1,1,0.14),
+  metal: new T.SphereGeometry(0.5,24,14),
   masonry: new T.PlaneGeometry().rotateY(Math.PI),
   block: new T.BoxGeometry(),
   stone: new T.DodecahedronGeometry(0.56),
@@ -15,6 +18,7 @@ const shapes = {
   halo: new T.PlaneGeometry(),
 }
 type Shape = keyof typeof shapes
+const alloy = new T.MeshStandardMaterial({ roughness:0.33, metalness:0.46 })
 const solid = new T.MeshStandardMaterial({ roughness:0.56, metalness:0.12 })
 const wall = new T.MeshStandardMaterial({roughness:0.88, metalness:0.04, bumpScale:1.55})
 const cheapWall = new T.MeshLambertMaterial()
@@ -58,7 +62,8 @@ export class Batch {
     this.detailed = on
     for (const mesh of this.meshes.values()) {
       if (mesh.material===wall || mesh.material===cheapWall) mesh.material=on?wall:cheapWall
-      if (mesh.material===solid || mesh.material===fast) mesh.material=on?solid:fast
+      if (mesh.material===alloy || mesh.material===solid || mesh.material===fast)
+        mesh.material=on?(mesh.geometry===shapes.metal?alloy:solid):fast
     }
   }
   begin() {
@@ -75,12 +80,12 @@ export class Batch {
     let mesh = this.meshes.get(s)
     if (!mesh) {
       if (s==='masonry') loadMasonry()
-      const material = s==='masonry'?(this.detailed?wall:cheapWall):s==='halo'?halo:s==='shade'?shade:s==='loop'||s==='fire'?lit:s==='pool'?thin:solid
+      const material = s==='masonry'?(this.detailed?wall:cheapWall):s==='halo'?halo:s==='shade'?shade:s==='loop'||s==='fire'?lit:s==='pool'?thin:s==='metal'?alloy:solid
       mesh = new T.InstancedMesh(shapes[s], material, s==='block'||s==='stone'?1024:512)
       mesh.count = 0
       mesh.frustumCulled = false
-      mesh.castShadow = mesh.receiveShadow = material===solid
-      if (!this.detailed && material===solid) mesh.material=fast
+      mesh.castShadow = mesh.receiveShadow = material===solid || material===alloy
+      if (!this.detailed && mesh.castShadow) mesh.material=fast
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       this.scene.add(mesh)
       this.meshes.set(s,mesh)
