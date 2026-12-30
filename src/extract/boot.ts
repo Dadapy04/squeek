@@ -29,7 +29,7 @@ import {
   bagLimit,
   buyGoods,
   EXTRACT_TIME,
-  HP_MAX, lootAtRisk, canChooseDepth, descendFloor, FLOOR_HEAL, strikeDamage,
+  HP_MAX, lootAtRisk, huntDelay, HUNTER, canChooseDepth, descendFloor, FLOOR_HEAL, strikeDamage,
   SOUL_CAST,
   refreshBanner,
   soulLow,
@@ -1062,14 +1062,22 @@ function earOf(run: NonNullable<ExtractSave['run']>): Ear {
     hum: run.channel > 0.2,
   }
 }
+let huntBeat = -1
 function hear(run: ExtractSave['run']): void {
   const pref = mixPref()
   if (!run || outcome) {
+    huntBeat = -1
     lastEar = null
     floatCursor = 0
     playBed(bedFor({ title: titleOpen, run: false }), pref)
     return
   }
+  const beat = run.hunt == null || (run.hunt > 0 && lootAtRisk(run) < 18) ? -1 : Math.ceil(run.hunt)
+  if (beat !== huntBeat && beat >= 0) {
+    if (beat === 0 || huntBeat === -1) playCue('foe.alert', pref)
+    if (beat > 0 && beat <= 4) playCue('world.tick', pref)
+  }
+  huntBeat = beat
   const prevHp = lastEar?.hp
   const cues = cuesFromDelta(deltaFromSnaps(lastEar, earOf(run)))
   lastEar = earOf(run)
@@ -1725,8 +1733,17 @@ function paint(): void {
   const needKey = propNear?.kind === 'chest' && propNear.lock === 'key' && (run.keys ?? 0) <= 0
   if (!open.hidden) open.textContent = stairsReady ? t('stairs.down') : needKey ? t('hud.needKey') : propNear?.kind === 'barrel' ? t('hud.fuse') : veinNear ? t('hud.mine') : propNear?.kind === 'chest' ? t('hud.open') : t('hud.open')
   const risk = lootAtRisk(run)
-  putText('#risk', t('risk.value', { n: risk }))
   const prize = claimTarget(run)
+  const offer = prize?.unit?.coins ?? prize?.spear?.coins ?? prize?.blade?.coins ?? 0
+  const hunted = run.hunt === 0
+  const hunting = hunted || (risk >= 18 && run.hunt != null)
+  const delay = huntDelay(run.depth, risk + offer)
+  const warning = run.escapeFlash ? t('risk.clutch') : hunted ? t('risk.chased')
+    : prize && !bagFull(run) && !run.slain.includes(HUNTER) && delay < (run.hunt ?? Infinity)
+      ? t('risk.offer', { n: Math.ceil(delay) })
+      : hunting ? t('risk.timer', { n: Math.ceil(run.hunt!) }) : ''
+  putText('#risk', t('risk.value', { n: risk }) + (warning ? '\n' + warning : ''))
+  document.querySelector('#risk')!.classList.toggle('danger', hunting)
   const shrine = soulNear(run)
   const claim = document.querySelector<HTMLButtonElement>('#claim')!
   const full = bagFull(run)

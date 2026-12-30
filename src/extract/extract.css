@@ -955,3 +955,6 @@ button.stash-press:disabled {
 #descent h2 { color:#ffce82; margin:0 }
 #descent form { display:flex; gap:12px }
 #descent button { flex:1; min-height:46px }
+
+#risk { white-space:pre-line }
+#risk.danger { color:#fff0d8; border-color:#ff735a; background:#581c25e8 }
