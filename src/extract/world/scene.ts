@@ -50,6 +50,18 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
   const bounds=new T.Sphere()
   const fallbackFloor=new T.MeshLambertMaterial()
   const detailedFloor=floor.material
+  // Reuse the existing stone sample. Dark seams trap water, the tops stay matte.
+  detailedFloor.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      #if defined(USE_MAP) && defined(USE_BUMPMAP)
+        float stone = dot(sampledDiffuseColor.rgb, vec3(0.22,0.68,0.10));
+        float damp = 1.0 - smoothstep(0.03,0.17,stone);
+        roughnessFactor = mix(0.58,0.19,damp);
+        diffuseColor.rgb *= 1.0-0.32*damp;
+      #endif
+    `)
+  }
   let lastQuality:Level|undefined
 
   // Reuse the gameplay rig and GL context once, then let the title idle.
@@ -128,11 +140,11 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     prev=r
     const time=reduced.matches?0:r.age
     const x=Math.sin(yaw),z=Math.cos(yaw)
-    const dist=99+Math.max(0,1.6-w/h)*28
+    const dist=94+Math.max(0,1.6-w/h)*28
     camera.aspect=w/h
     camera.updateProjectionMatrix()
-    camera.position.set(fx+dist*x,66+lift,fz+dist*z)
-    camera.lookAt(fx-31*x,11,fz-31*z)
+    camera.position.set(fx+dist*x,57+lift,fz+dist*z)
+    camera.lookAt(fx-36*x,11,fz-36*z)
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const key=[nextRoom,level,r.slain.length,r.flags?.length,(r.roomClock??0)>8,
@@ -150,15 +162,16 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
       const score=(p.x-r.x)**2+(p.y-r.y)**2
       if (score>=nearest) continue
       nearest=score
-      firelight.position.set(p.x,27,p.y)
-      firelight.intensity=r.gloom?800:5100+Math.sin(time*5)*190
+      firelight.position.set(p.x*0.86,33,p.y*0.86)
+      firelight.intensity=r.gloom?800:11000+Math.sin(time*5)*190
     }
-    sky.intensity=r.gloom?0.38:1.48
-    sun.intensity=r.gloom?0.3:1.93
+    sky.intensity=r.gloom?0.38:1.06
+    sun.intensity=r.gloom?0.3:2.22
     fog.density=r.gloom?0.008:0.0034
-    lantern.position.set(r.x-10*x,33,r.y-10*z)
-    lantern.color.setHex(r.hurt?0xff381a:r.channel?0x7dffcd:0xffb76a)
-    lantern.intensity=3800+Math.sin(time*9)*110
+    lantern.position.set(r.x+9*x-15*z,38,r.y+9*z+15*x)
+    lantern.color.setHex(r.hurt?0xff381a:r.channel?0x7dffcd:0xffc180)
+    lantern.intensity=2900+Math.sin(time*9)*110
+    rim.intensity=r.gloom?1350:10800
     rim.color.setHex(accent)
     rim.position.set(r.x-64*x,31,r.y-64*z)
     actors.begin()
@@ -178,6 +191,15 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
       }
     }
     actors.at(0,0)
+    if (profile.shadow && !r.gloom) {
+      // Two layers of light through the rafters, billboarded around the vertical.
+      actors.at(46,47,yaw)
+      actors.add('halo',0x35577e,0,44,0,45,160,1,-0.45)
+      actors.add('halo',0x6190b8,9,58,0,10,166,1,-0.45)
+      actors.add('halo',0x3a5e91,-11,46,0,6,137,1,-0.45)
+      actors.at(0,0)
+      actors.add('halo',0x497a98,26,0.32,47,65,76,1,0,-Math.PI/2)
+    }
     for(let i=0;i<profile.particles;i++) {
       const a=(i*89)%214-107+Math.sin(i+time)*3
       const b=(i*163)%300-150
