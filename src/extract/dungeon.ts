@@ -473,6 +473,10 @@ function placeProps(rooms: RoomNode[], depth: number, rand: () => number): PropN
       })
     }
   }
+  // Put one explosive in the first combat room even when its layout has no trap.
+  const mine = rooms.find(room=>room.zone==='tambang')
+  if (mine && !props.some(p=>p.room===mine.id && p.kind==='barrel'))
+    props.push(prop(mine,'barrel',-50,32,[]))
   placeSignature(props, rooms, depth)
   for (const item of props) {
     if (item.kind === 'crack' || item.kind === 'cart') continue
