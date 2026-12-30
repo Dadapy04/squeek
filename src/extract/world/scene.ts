@@ -128,11 +128,11 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     prev=r
     const time=reduced.matches?0:r.age
     const x=Math.sin(yaw),z=Math.cos(yaw)
-    const dist=112+Math.max(0,1.6-w/h)*28
+    const dist=99+Math.max(0,1.6-w/h)*28
     camera.aspect=w/h
     camera.updateProjectionMatrix()
-    camera.position.set(fx+dist*x,80+lift,fz+dist*z)
-    camera.lookAt(fx-28*x,12,fz-28*z)
+    camera.position.set(fx+dist*x,66+lift,fz+dist*z)
+    camera.lookAt(fx-31*x,11,fz-31*z)
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const key=[nextRoom,level,r.slain.length,r.flags?.length,(r.roomClock??0)>8,
@@ -192,8 +192,8 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     }
     actors.finish()
     renderer.render(scene,camera)
-    board.dataset.calls=String(renderer.info.render.calls)
-    board.dataset.triangles=String(renderer.info.render.triangles)
+    if (board.dataset.calls!==String(renderer.info.render.calls)) board.dataset.calls=String(renderer.info.render.calls)
+    if (board.dataset.triangles!==String(renderer.info.render.triangles)) board.dataset.triangles=String(renderer.info.render.triangles)
     ctx.clearRect(0,0,w,h)
     ctx.save()
     ctx.textAlign='center'
@@ -207,7 +207,13 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     function tag(label:string,color:string) {
       ctx.fillStyle='#071624d9'
       const half=ctx.measureText(label).width/2+8
-      ctx.fillRect(point.x-half,point.y-14,half*2,20)
+      if (Math.abs(point.x-w/2)<half+0.13*h && point.y>h*0.39 && point.y<h*0.79) return
+      if (point.x>w-200-half && point.y>h-185) return
+      if (point.y<85 && (point.x<262+half || point.x>w-215-half)) return
+      if (point.x<half || point.x>w-half) return
+      ctx.beginPath()
+      ctx.roundRect(point.x-half,point.y-14,half*2,20,6)
+      ctx.fill()
       ctx.fillStyle=color
       ctx.fillText(label,point.x,point.y)
     }
