@@ -119,11 +119,6 @@ export function encounters(b:Batch,r:Run,angle:number,time:number,accent:number)
     if (drop.room && drop.room !== r.roomId) continue
     if (!drop.claimedBy) pickup(b,drop,angle,r.age,time)
   }
-  for (const boom of r.booms??[]) {
-    b.at(boom.x,boom.y,angle)
-    b.add('halo',flame,0,12,0,110,110,1)
-    b.add('fire',gold,0,7,0,48,48,48)
-  }
   for (const bit of r.bits??[]) {
     b.at(bit.x,bit.y)
     b.add('fire',gold,0,bit.life*25,0,2,3,2)

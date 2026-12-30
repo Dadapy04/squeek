@@ -181,7 +181,7 @@ export interface Run {
   gloom?: number
   /** Chip debris and barrel bursts. Not stored. */
   bits?: { x: number; y: number; vx: number; vy: number; life: number }[]
-  booms?: { x: number; y: number; life: number }[]
+  booms?: { x: number; y: number; life: number; room?: string }[]
   /** Seconds of blast shake. Not stored. */
   shake?: number
   /** Real seconds of cosmetic slow-mo after a boss dies. Not stored. */
@@ -306,6 +306,7 @@ export interface SoulRite {
   guard: number
   /** True after the burst damage has landed. */
   burst: boolean
+  center?: { x:number; y:number; room?:string }
   /** Seconds of fading embers. */
   embers: number
 }
@@ -1749,7 +1750,14 @@ function announceBoss(run: Run): void {
 
 function burstSoul(run: Run): void {
   const maxBoss = depthMods(run.depth || 1).bossHp
+  if (run.soul) run.soul.center={x:run.x,y:run.y,room:run.roomId}
+  run.shake=Math.max(0.19,run.shake??0)
+  for (const prop of run.chart?.props??[]) {
+    if (prop.room===run.roomId && prop.kind==='barrel' && Math.hypot(prop.x-run.x,prop.y-run.y)<=SOUL_RADIUS)
+      lightFuse(run,prop,1.2)
+  }
   for (const foe of run.foes) {
+    if (run.zone==='kamar' && foe.room && foe.room!==run.roomId) continue
     if (foe.zone !== run.zone || foe.hp <= 0 || run.slain.includes(foe.id)) continue
     const dist = bodyDist(foe, foe.x - run.x, foe.y - run.y)
     if (dist > SOUL_RADIUS) continue
@@ -2904,7 +2912,7 @@ function tickFuses(run: Run, dt: number): void {
     if (prop.kind !== 'barrel' || prop.state !== 'live' || prop.fuse == null || prop.fuse <= 0) continue
     prop.fuse -= dt
     prop.tickAt = (prop.tickAt ?? 0) - dt
-    if (prop.tickAt <= 0 && prop.fuse > 0) {
+    if (prop.room===run.roomId && prop.tickAt <= 0 && prop.fuse > 0) {
       run.fuseTick = (run.fuseTick ?? 0) + 1
       prop.tickAt = fuseInterval(prop.fuse, prop.fuseMax ?? prop.fuse)
     }
@@ -2918,11 +2926,16 @@ function tickFuses(run: Run, dt: number): void {
 function blowBarrel(run: Run, prop: PropNode): void {
   prop.state = 'spent'
   prop.fuse = 0
+  // The fuse still burns off-screen. Never project a remote explosion onto this room.
+  if (prop.room!==run.roomId) {
+    spillLoot(run,prop)
+    return
+  }
   float(run, t('room.boom'))
   spillLoot(run, prop)
   run.shake = 0.22
   run.boomPing = (run.boomPing ?? 0) + 1
-  run.booms = [...(run.booms ?? []), { x: prop.x, y: prop.y, life: 0.5 }]
+  run.booms = [...(run.booms ?? []), { x: prop.x, y: prop.y, life: 0.5, room: prop.room }]
   if (Math.hypot(run.x - prop.x, run.y - prop.y) <= BLAST_RADIUS) hurtPlayer(run, 18, prop.x, prop.y)
   for (const foe of run.foes) {
     if (foe.zone !== run.zone || foe.hp <= 0 || run.slain.includes(foe.id)) continue
@@ -3079,7 +3092,7 @@ function spillLoot(run: Run, prop: PropNode): void {
       x: 0,
       y: 0,
       unit: { rarity, coins, origin: 'loot' },
-    }, prop.x, prop.y, index, prop.loot.length)
+    }, prop.x, prop.y, index, prop.loot.length, prop.room)
   })
 }
 
@@ -3093,7 +3106,7 @@ function floorSpot(x: number, y: number): { x: number; y: number } {
   }
 }
 
-function layDrop(run: Run, drop: Drop, fromX: number, fromY: number, index: number, count: number): void {
+function layDrop(run: Run, drop: Drop, fromX: number, fromY: number, index: number, count: number, room = run.roomId): void {
   const ang = -Math.PI / 2 + (index - (Math.max(1, count) - 1) / 2) * 0.7
   const dist = count <= 1 ? 12 : 14
   const spot = floorSpot(fromX + Math.cos(ang) * dist, fromY + Math.sin(ang) * dist * 0.8)
@@ -3101,7 +3114,7 @@ function layDrop(run: Run, drop: Drop, fromX: number, fromY: number, index: numb
   drop.y = spot.y
   drop.born = run.age
   drop.hover = 0.58
-  drop.room = run.roomId
+  drop.room = room
   drop.fromX = fromX
   drop.fromY = fromY
   run.drops.push(drop)

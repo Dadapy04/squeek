@@ -207,3 +207,22 @@ describe('Pelebur Jiwa', () => {
     expect(save.run?.soul?.phase).toBe('live')
   })
 })
+
+it('pins the blast at impact and only primes barrels in range in the active room',()=>{
+  const run=started()
+  run.soul!.phase='held'
+  const barrel={kind:'barrel',room:run.roomId!,zone:run.zone,state:'live',x:run.x+16,y:run.y,loot:[],lock:'none'} as const
+  const put=(id:string,room:string,x:number)=>{
+    run.chart!.props.push({...barrel,id,room,x,loot:[]})
+    return run.chart!.props.at(-1)!
+  }
+  const near=put('near',run.roomId!,run.x+16)
+  const remote=put('remote','elsewhere',run.x)
+  const far=put('far',run.roomId!,run.x+170)
+  castSoul(run)
+  untilBurst(run)
+  expect(run.soul!.center).toEqual({room:run.roomId,x:run.x,y:run.y})
+  expect(near.fuse).toBeGreaterThan(1)
+  expect(remote.fuse).toBeUndefined()
+  expect(far.fuse).toBeUndefined()
+})
