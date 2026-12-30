@@ -301,7 +301,7 @@ document.querySelector<HTMLButtonElement>('#again')!.addEventListener('click', (
 let useFlip = false
 function pressAttack(): void {
   const run = save.run
-  if (!run || outcome || titleOpen || !fieldVisible()) return
+  if (!run || outcome || hudOpen || titleOpen || !fieldVisible()) return
   unlockAudio()
   onSwordPress({
     begin: () => {
@@ -520,6 +520,7 @@ function syncHud(): void {
   const settings = document.querySelector<HTMLElement>('#settings')!
   const overlay = document.querySelector<HTMLElement>('#overlay')!
   hudOpen = !settings.hidden || !overlay.hidden || descent.open
+  if (hudOpen) clearControls()
 }
 let panelCopy: { title: MsgKey; body: MsgKey } | null = null
 function openPanel(title: MsgKey, body: MsgKey): void {
@@ -1214,8 +1215,12 @@ window.addEventListener('pointermove', (event) => {
 })
 function endStick(event: PointerEvent): void {
   if (event.pointerId !== stickPointer) return
-  if (moveZone.hasPointerCapture(event.pointerId)) moveZone.releasePointerCapture(event.pointerId)
+  resetStick()
+}
+function resetStick(): void {
+  const id = stickPointer
   stickPointer = null
+  if (id !== null && moveZone.hasPointerCapture(id)) moveZone.releasePointerCapture(id)
   stick = { x: 0, y: 0, active: false }
   placeKnob()
   stickCol.classList.remove('live')
@@ -1230,7 +1235,17 @@ window.addEventListener('pointercancel', (event) => {
   event.preventDefault()
 })
 
+moveZone.addEventListener('lostpointercapture', endStick)
 const keys = new Set<string>()
+function clearControls(): void {
+  keys.clear()
+  releaseBlock()
+  resetStick()
+  tap.attack = tap.interact = tap.claim = tap.dodge = tap.soul = false
+  tap.use = null
+}
+window.addEventListener('blur', clearControls)
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearControls() })
 window.addEventListener('keydown', (event) => {
   if (descent.open) return
   if (titleOpen && event.key === 'Enter') {
@@ -1245,6 +1260,16 @@ window.addEventListener('keydown', (event) => {
     if (!workshop.hidden) { closeWorkshop(); return }
     if (!overlay.hidden) { closeOverlay(); return }
     if (!settings.hidden) { closeSettings(); return }
+    if (save.run && fieldVisible() && !titleOpen) {
+      settings.hidden = false
+      syncHud()
+    }
+    return
+  }
+  if (!save.run || titleOpen || !fieldVisible() || outcome) return
+  if (hudOpen) {
+    if (event.key.toLowerCase() === 'i' && !event.repeat && !document.querySelector<HTMLElement>('#overlay')!.hidden) closeOverlay()
+    return
   }
   keys.add(event.key.toLowerCase())
   if (event.key.toLowerCase() === 'c' && save.run) { camera.yaw = Math.PI / 2 - save.run.facing; camera.lift = 0 }
@@ -1257,10 +1282,7 @@ window.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() === 'q') tap.soul = true
   if ((event.key.toLowerCase() === 'i' || event.key === 'Tab') && save.run && fieldVisible() && !titleOpen) {
     event.preventDefault()
-    const overlay = document.querySelector<HTMLElement>('#overlay')!
-    const title = document.querySelector('#overlayTitle')!.textContent
-    if (!overlay.hidden && title === 'Tas') closeOverlay()
-    else if (overlay.hidden) openBag()
+    if (!event.repeat) openBag()
   }
 })
 window.addEventListener('keyup', (event) => {
@@ -1644,7 +1666,8 @@ window.addEventListener('touchend', (event) => {
   const delta = now - lastTouchEnd
   lastTouchEnd = now
   const el = event.target instanceof Element ? event.target : null
-  const scrollable = !!el?.closest('.modal-body, #baseScroll, #resultLoot, input, textarea, select')
+  // Prevent viewport double-tap zoom without cancelling the second native button click.
+  const scrollable = !!el?.closest('.modal-body, #baseScroll, #resultLoot, button, summary, input, textarea, select, label')
   if (blockSecondTap(delta, scrollable)) event.preventDefault()
 }, { passive: false })
 document.querySelector('#view')!.addEventListener('wheel', (event) => {
