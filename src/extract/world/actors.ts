@@ -4,7 +4,8 @@ import { SPEAR_TOTAL } from '../spear.ts'
 
 const iron=0x374359, trim=0xffc457, hide=0x663829, scarf=0xcc2e28, steel=0xc8dfed
 const pi=Math.PI
-export function knight(b:Batch,r:Run,yaw:number,reduce:boolean) {
+type KnightPose = Pick<Run, 'age'|'stepping'|'gait'|'hurt'|'swing'|'spear'|'sword'|'blade'|'shield'|'blocking'|'dodge'|'x'|'y'|'soul'>
+export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean) {
   const t = r.age
   const pace = r.stepping ? Math.sin(r.gait*1.23) : 0
   const bob = reduce ? 0 : Math.abs(pace)*1.1+Math.sin(t*3)*0.25

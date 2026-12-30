@@ -961,3 +961,79 @@ button.stash-press:disabled {
 
 #stage #mine3d, #stage #view { image-rendering:auto; background:transparent }
 #stage #mine3d[hidden] { display:none }
+
+/* Mine expedition — dark enamel, brass and luminous jade */
+:root { --ink:#081827; --brass:#ffce75; --aqua:#68ebce; --edge:#6e9fa958; --glass:#091825e8 }
+body, #field, #base, #result, #settings, #overlay, #workshop, #title { font-family:system-ui,sans-serif; font-variant-numeric:tabular-nums }
+#title { background:#06121e url('./world/cave.webp') center/cover; cursor:pointer }
+#title canvas { position:absolute; width:min(43vw,68vh); height:auto; left:74%; top:49%; transform:translate(-50%,-50%); image-rendering:auto; filter:drop-shadow(5px 10px 8px #0611197a) }
+.wordmark { position:absolute; left:max(7vw,var(--safe-l)); top:49%; transform:translateY(-50%); width:max-content; text-align:center; line-height:1; color:var(--brass) }
+.wordmark h1 { margin:0; font:1000 min(10vw,19vh)/1 system-ui; letter-spacing:-.062em; color:#fff0c7; text-shadow:0 .045em #c28440,0 .083em #653620,0 .12em .18em #010812 }
+.wordmark span { display:block; margin:0.65em 0 1.9em; font-weight:850; font-size:min(3vw,5.6vh); letter-spacing:.52em; padding-left:.52em; color:var(--aqua); text-shadow:0 3px 7px #031016 }
+#enterMine, #deploy, #resume, #result #again, #descent button[value=deeper] { background:linear-gradient(#ffe29c,#e3a449); color:#281717; border:1px solid #ffe9bd; border-radius:10px; font-weight:850; box-shadow:inset 0 -3px 0 #ba7137,0 4px 18px #0005 }
+#enterMine { font-size:clamp(12px,1.5vw,18px); min-height:46px; padding:0 2em; letter-spacing:.04em }
+#enterMine::before { content:'▶'; margin-right:12px }
+#titleFull, #titleLang, #baseLang { background:var(--glass); border:1px solid var(--edge); border-radius:20px; color:#f0e5cc }
+#titleLang { top:max(8px,env(safe-area-inset-top)); right:calc(132px + var(--safe-r)) }
+@media(orientation:portrait) {
+  #title { background-position:72% center }
+  #title canvas { width:78vw; left:54%; top:54% }
+  .wordmark { top:15%; left:50%; transform:translate(-50%,0) }
+  .wordmark h1 { font-size:18vw }
+  .wordmark span { font-size:6vw }
+  #enterMine { position:absolute; top:61vh; width:100%; left:0 }
+}
+#base, #result { background:linear-gradient(90deg,#04111dfc 0%,#051620ed 54%,#04111d61), url('./world/cave.webp') center/cover }
+#baseScroll { padding: max(12px,var(--safe-t)) max(16px,4vw) 16px; width:min(940px,100%); margin:0 auto }
+#base .eyebrow { display:inline-block; color:var(--aqua); font-weight:750; margin:0 1em }
+#baseLang { float:right; margin:0 }
+#base #accountBadgeBase, #base #onlineBox, #base .note, #base .merchant, #base #risk, #base .stash-total, #base .chip, #base .bag-slot, .modal-card, #resultPanel, #tip, #banner, #field #minimap { background-color:var(--glass); border:1px solid var(--edge); color:#e1edf3; border-radius:10px }
+#base #onlineBox { width:fit-content; margin:8px 0 4px; padding:6px 12px; font-size:13px; cursor:pointer }
+#base #onlineBox summary { color:#b9d6ed; font-weight:600 }
+#base #stashTotal, #base #purse { display:inline-flex; margin:6px 8px 10px 0; padding:6px 10px; font-size:14px }
+#base #stashTotalNum { margin-left:8px }
+#base h1.logo { display:none }
+#base h2, #resultTitle, #tip p { color:#fff0cd }
+#base #depart { background:linear-gradient(transparent,#05121ef5 25%); border:0; justify-content:center }
+#depart button { width:min(520px,100%); min-height:44px }
+#base button:not(.primary,.on), .modal-card button:not(.primary,.on), #field #shortcuts button, #field #gear, #tip button { border:1px solid var(--edge); background-color:#102939; color:#f6e5c9; box-shadow:0 2px 4px #01071160; border-radius:8px; font-weight:600 }
+#field #bars { min-height:calc(38px + var(--safe-t)); gap:6px; padding-bottom:0; background:linear-gradient(180deg,#03111ef5,#07121cc4); border:0; flex-wrap:nowrap }
+#field #bars p, #field #bars button, #shortcuts button { font:650 12px system-ui; background:transparent; border:0; box-shadow:none; padding:2px 5px }
+#field .track { height:7px; border:0; overflow:hidden; border-radius:9px; background:#ffffff2b }
+#hpFill { background:linear-gradient(90deg,#ef414a,#ff907a) }
+#stamFill { background:linear-gradient(90deg,#2fa98f,#98ffda) }
+#field .hud .ico, #field #accountBadge, #slots, #note { display:none }
+#field #misi { color:var(--brass) }
+#shortcuts { gap:6px; right:max(10px,var(--safe-r)) }
+#field #shortcuts button { background:#071521cf; min-height:34px; padding:0 10px; font-size:12px }
+#lootRisk { border-radius:0 7px 7px 0; line-height:1.35; font-size:12px }
+#field #bossBar, #field #channel { width:fit-content; max-width:55vw; left:50%; transform:translateX(-50%); top:calc(var(--hud-top) + 47px); border-radius:6px; text-align:center; padding:5px 10px; font:700 12px system-ui }
+#field #bossBar { background:#300f20ed; color:#ffbe99 }
+#field #channel { background:#073432e8; color:#84ffce; font-size:15px }
+#field #banner { top:calc(var(--hud-top) + var(--map-h) + 12px); font-size:12px; max-width:36vw; padding:4px 9px; background:#081426df }
+#actions { bottom:max(18px,var(--safe-b)) }
+#field #actions button { background-color:#071624da; border:1px solid #bfe6f080; font:650 10px/1.05 system-ui; color:#ecf6ff; box-shadow:0 3px 10px #0006; background-size:18px 18px; background-position:center 4px }
+#field #actions #attack { font-size:13px; background-color:#424030df; border:2px solid var(--brass); background-size:27px; background-position:center 10px; color:#fff0c9 }
+#field #actions #claim { background-color:#0c594eee; border:1px solid var(--aqua); border-radius:10px; font-size:12px; background-position:6px center; min-height:40px }
+#field #actions #open { background-color:#4d3b1fee; border-color:var(--brass); width:46px; height:46px }
+#field #stick { background:#09142661; border:2px solid #bee6ef66; box-shadow:inset 0 0 16px #76d9e638 }
+#field #knob { background:#cbefef80; border:2px solid #e7fffd94; box-shadow:0 3px 9px #04121c55 }
+#field #actions button:active, #field #actions button[aria-pressed=true] { background-color:#256464 }
+@media(max-width:820px) {
+  #field #bars #swordDaya, #field #openShop, #field #openHome { display:none }
+  #field #bars { gap:3px }
+  #field .track { width:42px }
+  #field #bars p { font-size:11px; padding:0 3px }
+  #field #bossBar .track { width:56px }
+}
+@media(max-width:610px) {
+  #field #bars #misi, #field #bars .track { display:none }
+}
+
+#field #bars #gear { margin-left:auto; min-width:48px; background:#132d3e }
+#field #actions #block:disabled, #field #actions #useItem[data-empty='1'] { opacity:.58 }
+#field #actions #open { min-width:44px }
+#field #actions #claim { text-wrap:balance; padding:3px 5px 3px 28px }
+#titlePurse { border:1px solid var(--edge); background:var(--glass); border-radius:10px }
+#title #enterMine::before { content:'▷' }
+#base .stash-total { gap:4px }

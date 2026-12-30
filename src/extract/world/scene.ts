@@ -9,10 +9,10 @@ import { doorPad, roomAt } from '../dungeon.ts'
 
 const floors = import.meta.glob<string>('./stone/*.webp',{eager:true, query:'?url', import:'default'})
 
-export function expedition(board:HTMLCanvasElement) {
-  const context=board.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'})
+export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) {
+  const context=board.getContext('webgl2',{alpha:true,antialias:false,powerPreference:'high-performance'})
   if (!context) return null
-  const renderer=new T.WebGLRenderer({canvas:board, context})
+  const renderer=new T.WebGLRenderer({canvas:board, context, alpha:true})
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(55,1,1,650)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -40,6 +40,28 @@ export function expedition(board:HTMLCanvasElement) {
   let lastRoom='', depth=0, wallKey='', heading=0, lastTime=0, prev:Run|null=null
   let fx=0,fz=0
   const loader=new T.TextureLoader()
+
+  // Reuse the gameplay rig and GL context once, then let the title idle.
+  renderer.setSize(560,560,false)
+  camera.position.set(0,28,53)
+  camera.lookAt(0,16,0)
+  scene.background=null
+  floor.visible=false
+  scene.fog=null
+  lantern.position.set(-21,42,23)
+  rim.position.set(15,30,-14)
+  actors.begin()
+  knight(actors,{x:0,y:0,age:0,gait:0,stepping:false,hurt:0,swing:0,dodge:0,
+    spear:null,blade:null,shield:4,sword:true,blocking:false}, -0.61,true)
+  actors.finish()
+  renderer.render(scene,camera)
+  portrait.width=560
+  portrait.height=560
+  portrait.getContext('2d')?.drawImage(board,0,0)
+  floor.visible=true
+  scene.background=fog.color
+  scene.fog=fog
+  renderer.setClearAlpha(1)
 
   return function paint(r:Run,ctx:CanvasRenderingContext2D,w:number,h:number,yaw:number,lift:number,lite:boolean) {
     if(context.isContextLost()) return false

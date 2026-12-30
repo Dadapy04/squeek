@@ -3,7 +3,7 @@ import { orbit, relativeMove } from './world/camera.ts'
 import { applyWheelBody, createWheelSession, resetWheelBaseline, STATUS_URL } from '../arena/wheel.ts'
 import { drawAssetSheet } from './patterns.ts'
 import { drawBlockStrip, drawCarryStrip, drawContactSheet, drawDirectionStrip, drawHoldStrip, drawSwingStrip, drawWalkStrip } from './pose.ts'
-import { paintTitleScreen, titleUsesDesktopPrompt } from './title.ts'
+import { titlePrompt, titleUsesDesktopPrompt } from './title.ts'
 import { clampCenter, followBase, stickVector } from './float-stick.ts'
 import { AUDIO_KEY, playBoom, playFuseTick, playSoulBurst, playSoulCharge, resumeAudio, soulBeat } from './soul-audio.ts'
 import { bedFor, cuesFromDelta, deltaFromSnaps, playBed, playBossFinale, playCue, playRejectClick, playTorchCrackle, readAudioPref as readMix, unlockAudio, writeAudioPref, type Ear } from './game-audio.ts'
@@ -96,9 +96,7 @@ document.querySelector('#bootSplash')?.remove()
 
 const titleEl = document.querySelector<HTMLElement>('#title')!
 const titleCanvas = document.querySelector<HTMLCanvasElement>('#titleView')!
-const titleCtx = titleCanvas.getContext('2d')!
 let titleOpen = true
-let titleStarted = performance.now()
 const base = document.querySelector<HTMLElement>('#base')!
 const field = document.querySelector<HTMLElement>('#field')!
 const result = document.querySelector<HTMLElement>('#result')!
@@ -121,7 +119,7 @@ gl.id = 'mine3d'
 canvas.before(gl)
 const camera = orbit(field)
 let render3d: ReturnType<typeof expedition> = null
-try { render3d = expedition(gl) } catch (error) { console.warn('WebGL unavailable', error) }
+try { render3d = expedition(gl,titleCanvas) } catch (error) { console.warn('WebGL unavailable', error) }
 let active3d = !!render3d
 const blockBtn = document.querySelector<HTMLButtonElement>('#block')
 field.addEventListener('contextmenu', (event) => event.preventDefault())
@@ -195,6 +193,7 @@ function dismissTitle(): void {
   requestStageFullscreen()
 }
 
+document.querySelector('#enterMine')!.addEventListener('click', dismissTitle)
 titleEl.addEventListener('pointerdown', (event) => {
   const hit = event.target as HTMLElement | null
   if (hit?.id === 'titleFull' || hit?.closest('#titleLang')) return
@@ -334,6 +333,9 @@ function bindTap(id: string, onTap: (event: PointerEvent) => void): void {
     onTap(event)
   })
 }
+bindTap('#turn', () => {
+  if (save.run && !hudOpen) { camera.yaw = Math.PI / 2 - save.run.facing; camera.lift = 0 }
+})
 bindTap('#attack', () => { pressAttack() })
 bindTap('#dodge', () => { tap.dodge = true })
 const descent = document.querySelector<HTMLDialogElement>('#descent')!
@@ -1245,6 +1247,7 @@ window.addEventListener('keydown', (event) => {
     if (!settings.hidden) { closeSettings(); return }
   }
   keys.add(event.key.toLowerCase())
+  if (event.key.toLowerCase() === 'c' && save.run) { camera.yaw = Math.PI / 2 - save.run.facing; camera.lift = 0 }
   if (event.key.toLowerCase() === 'j') pressAttack()
   if (event.key.toLowerCase() === 'f') { blocking = true; blockBtn?.setAttribute('aria-pressed', 'true') }
   if (event.key.toLowerCase() === 'k') tap.dodge = true
@@ -1314,10 +1317,7 @@ function frame(now: number): void {
       hover: window.matchMedia('(hover: hover)').matches,
       width: window.innerWidth,
     })
-    const width = Math.max(1, titleCanvas.clientWidth)
-    const height = Math.max(1, titleCanvas.clientHeight)
-    sizeCanvas(titleCanvas, titleCtx, width, height)
-    paintTitleScreen(titleCtx, width, height, (now - titleStarted) / 1000, fine)
+    putText('#enterMine', titlePrompt(fine))
     hear(null)
     requestAnimationFrame(frame)
     return
@@ -1754,7 +1754,7 @@ function paint(): void {
     putText('#bossName', bossTitle(run.depth || 1))
   }
   const fieldBox = field.getBoundingClientRect()
-  const hudBottom = bossBar.hidden ? bars.getBoundingClientRect().bottom : bossBar.getBoundingClientRect().bottom
+  const hudBottom = bars.getBoundingClientRect().bottom
   mapCanvas.style.top = `${Math.ceil(hudBottom - fieldBox.top) + 4}px`
   const near = runCrates(run).some((crate) => crate.zone === run.zone && !run.opened.includes(crate.id) && Math.hypot(crate.x - run.x, crate.y - run.y) < PROP_REACH)
   const open = document.querySelector<HTMLButtonElement>('#open')!
