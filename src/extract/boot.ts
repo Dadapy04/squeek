@@ -1,3 +1,4 @@
+import { Pad } from './pad.ts'
 import { targets, wayfinder } from './wayfinder.ts'
 import { QualityGovernor, deviceLimit, readQuality } from './world/quality.ts'
 import { expedition } from './world/scene.ts'
@@ -1361,6 +1362,42 @@ window.addEventListener('keyup', (event) => {
   if (event.key.toLowerCase() === 'f') releaseBlock()
 })
 
+const pad = new Pad()
+function pollPad(dt:number) {
+  let controller:Gamepad|null=null
+  try {
+    if (document.hasFocus()) controller=navigator.getGamepads?.().find(p=>p?.connected && p.mapping==='standard')??null
+  } catch { /* An embedded page may lack permission for controllers. */ }
+  pad.read(controller)
+  if (!controller) return
+  if (descent.open) {
+    if (pad.pressed(1)) descent.close('stay')
+    if (pad.pressed(0)) descent.close('deeper')
+    return
+  }
+  if (hudOpen) {
+    if(pad.pressed(9)||pad.pressed(1)||pad.pressed(8)) {
+      if (!document.querySelector<HTMLElement>('#overlay')!.hidden) closeOverlay()
+      else if (!document.querySelector<HTMLElement>('#workshop')!.hidden) closeWorkshop()
+      else closeSettings()
+    }
+    return
+  }
+  if (pad.pressed(9)) { document.querySelector<HTMLButtonElement>('#gear')!.click(); return }
+  if (pad.pressed(8)) { openBag(); return }
+  if (active3d) {
+    camera.yaw-=pad.turn*dt*3.2*camera.sensitivity
+    camera.lift=Math.min(38,Math.max(-19,camera.lift+pad.tilt*dt*60*camera.sensitivity))
+  }
+  if(pad.pressed(2)||pad.pressed(7)) pressAttack()
+  if(pad.pressed(1)) tap.dodge=true
+  if(pad.pressed(3)) tap.soul=true
+  if(pad.pressed(0) && save.run) {
+    if(soulNear(save.run)||claimTarget(save.run)) tap.claim=true
+    else interact()
+  }
+}
+
 let hudOpen = false
 let sheetHold = false
 let boomHeard = 0
@@ -1422,6 +1459,7 @@ function frame(now: number): void {
     const clock = takeFrames(simBank, raw)
     simBank = clock.bank
     setPaintDt(clock.frameDt)
+    if(save.run && !outcome && fieldVisible()) pollPad(clock.frameDt)
     if (save.run && !outcome && hudOpen && fieldVisible()) {
       // The modal owns input. Keep the underlying frame frozen while paused.
     } else if (save.run && !outcome && fieldVisible()) {
@@ -1757,8 +1795,8 @@ function atFieldStall(run: NonNullable<ExtractSave['run']>): boolean {
 }
 
 function readInput(): Input {
-  let x = stick.x
-  let y = stick.y
+  let x = stick.x+pad.x
+  let y = stick.y+pad.y
   if (keys.has('w') || keys.has('arrowup')) y -= 1
   if (keys.has('s') || keys.has('arrowdown')) y += 1
   if (keys.has('a') || keys.has('arrowleft')) x -= 1
@@ -1766,7 +1804,7 @@ function readInput(): Input {
   const shrine = save.run != null && soulNear(save.run)
   const move = relativeMove(x,y,active3d?camera.yaw:0)
   const aim = active3d && document.pointerLockElement === field ? -camera.yaw-Math.PI/2 : undefined
-  return { ...move, aim, sprint: sprint || keys.has('shift'), attack: tap.attack, dodge: tap.dodge, interact: tap.interact && !shrine, block: blocking, use: tap.use, soul: tap.soul }
+  return { ...move, aim, sprint: sprint || pad.down(5) || keys.has('shift'), attack: tap.attack, dodge: tap.dodge, interact: tap.interact && !shrine, block: blocking || pad.down(4) || pad.down(6), use: tap.use, soul: tap.soul }
 }
 
 function putText(selector: string, value: string): void {
