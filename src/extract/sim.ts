@@ -1655,7 +1655,6 @@ export function step(run: Run, input: Input, dt: number): StepResult {
   if (input.use) useItem(run, input.use)
   releaseDrops(run)
   if (input.interact) openNear(run)
-  tickStairs(run, h)
   if ((run.floorCue ?? 0) > 0) run.floorCue = Math.max(0, (run.floorCue ?? 0) - h)
   tickSoul(run, h, input.soul === true)
   announceBoss(run)
@@ -3116,10 +3115,10 @@ export function warpFloor(run: Run, depth: number): void {
   ensureChart(run)
 }
 
-function tickStairs(run: Run, _h: number): void {
-  if ((run.depth || 1) >= DEPTH_CAP || !onStairs(run)) return
-  if (!stairsOpen(run)) return
-  descendFloor(run)
+/** The boss chest gets first use when it overlaps the stairs. */
+export function canChooseDepth(run: Run): boolean {
+  return onStairs(run) && stairsOpen(run) && !runCrates(run).some(c =>
+    c.zone === run.zone && !run.opened.includes(c.id) && Math.hypot(c.x - run.x, c.y - run.y) < PROP_REACH)
 }
 
 export function inExtract(run: Run): boolean {

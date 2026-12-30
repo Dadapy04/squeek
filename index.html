@@ -89,7 +89,14 @@
         <h1 class="logo"><img src="./squeek-logo.svg" alt="Squeek: Extraction Survival" /></h1>
         <details id="rules">
           <summary data-i18n="base.rulesSummary">Delve rules</summary>
-          <p id="risk" data-i18n="base.rules">Gear you carry out of the stash is lost if you die before extracting.</p>
+          <dialog id="descent" aria-labelledby="nextBoss">
+        <h2 id="nextBoss"></h2><p id="wager"></p><p id="reward"></p>
+        <form method="dialog">
+          <button value="stay" autofocus data-i18n="risk.stay">Seek exit</button>
+          <button value="deeper" data-i18n="stairs.down">Down</button>
+        </form>
+      </dialog>
+      <p id="risk" data-i18n="base.rules">Gear you carry out of the stash is lost if you die before extracting.</p>
         </details>
         <section id="merchant" class="merchant">
           <h2 data-i18n="merchant.title">Merchant</h2>
