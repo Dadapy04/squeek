@@ -532,6 +532,17 @@ export function stashValue(save: ExtractSave): number {
 }
 
 /** Koin from items found this run. Brought-in stash goods are not included. */
+/** Only newly found, unprotected loot. Never repairs stacks during a frame. */
+export function lootAtRisk(run: Run): number {
+  let sum = 0
+  for (const stack of run.bag) {
+    for (const unit of stack.units ?? []) if (unit.origin === 'loot') sum += finiteCoins(unit.coins)
+  }
+  for (const spear of run.found) if (spear.origin !== 'stash') sum += finiteCoins(spear.coins)
+  for (const blade of run.foundBlades) if (blade.origin === 'loot') sum += finiteCoins(blade.coins)
+  return sum
+}
+
 export function freshValue(run: Run): number {
   let sum = 0
   for (const stack of run.bag) {

@@ -261,6 +261,8 @@ export const DICT = {
   'result.noGain': { id: 'Hilang. Simpanan tidak bertambah.', en: 'Lost. The stash does not grow.' },
   'result.again': { id: 'Ke pangkalan', en: 'Back to base' },
   'stairs.hint': { id: 'Kalahkan bos untuk membuka jalan turun', en: 'Defeat the boss to open the way down' },
+  'risk.value': { id: 'Taruhan loot · {n}', en: 'Loot at risk · {n}' },
+  'risk.lost': { id: 'Jarahan hilang · {n} koin', en: 'Loot lost · {n} coins' },
   'stairs.down': { id: 'TURUN', en: 'DOWN' },
   'exit.sign': { id: 'EXIT', en: 'EXIT' },
   'banner.weak': { id: 'Pedangmu terlalu lemah (daya {power} / butuh {need})', en: 'Your sword is too weak (power {power} / need {need})' },

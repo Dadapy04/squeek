@@ -184,7 +184,7 @@ export function drawExtract(
   tickEffects(run)
   drawEffects(ctx, at, scale)
   const here = run.chart ? roomAt(run.chart, run.roomId) : null
-  if (here?.role === 'extract' || here?.role === 'fast') drawCircle(ctx, at, scale, run.age)
+  if (run.zone === 'pangkalan' || here?.role === 'extract' || here?.role === 'fast') drawCircle(ctx, at, scale, run.age)
   else drawWayfinder(ctx, run, scale, at)
   if (run.gloom) {
     ctx.fillStyle = 'rgba(4, 6, 10, 0.55)'
