@@ -40,3 +40,18 @@ it.each([1,2,3,4,5,6,7])('gives a warning then follows across rooms on D%i', d =
   step(r,still,0.05)
   expect(r.hunt).toBeUndefined()
 })
+
+it('rewards a last-second guard and interrupts a greedy extract', () => {
+  for (const block of [true,false]) {
+    const r = rich().run!
+    r.hunt = 0
+    step(r,still,0.05)
+    const f = r.foes.find(x=>x.id===HUNTER)!
+    Object.assign(r,{x:0,y:-80,channel:2.6,shield:3,facing:Math.PI/2})
+    Object.assign(f,{x:0,y:-55,wind:0.02,aim:-Math.PI/2})
+    step(r,{...still,block},0.05)
+    expect(r.channel > 2).toBe(block)
+    expect(!!r.escapeFlash).toBe(block)
+    expect(!!f.stun).toBe(block)
+  }
+})
