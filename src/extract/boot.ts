@@ -1,3 +1,4 @@
+import { QualityGovernor, deviceLimit, readQuality } from './world/quality.ts'
 import { expedition } from './world/scene.ts'
 import { orbit, relativeMove } from './world/camera.ts'
 import { applyWheelBody, createWheelSession, resetWheelBaseline, STATUS_URL } from '../arena/wheel.ts'
@@ -143,10 +144,25 @@ for (const [id,apply] of [
 const saver = document.querySelector<HTMLInputElement>('#powerSave')!
 const SAVER_KEY = 'squeek.power-save'
 const renderBudget = new RenderBudget()
+const quality = document.querySelector<HTMLSelectElement>('#quality')!
+const graphics = new QualityGovernor()
+const device = deviceLimit(navigator.hardwareConcurrency || 4,
+  (navigator as Navigator & {deviceMemory?:number}).deviceMemory ?? 8, matchMedia('(pointer:coarse)').matches)
+quality.value = readQuality(storage?.getItem('squeek.quality') ?? null)
+function resetQuality() {
+  const mode = readQuality(quality.value)
+  graphics.reset(saver.checked ? 'low' : mode === 'auto' ? device : mode)
+  quality.disabled = saver.checked
+  setEffectBudget(graphics.level === 'low' ? 'low' : 'full')
+}
+quality.addEventListener('change', () => {
+  resetQuality()
+  try { storage?.setItem('squeek.quality',quality.value) } catch { /* session only */ }
+})
 saver.checked = storage?.getItem(SAVER_KEY) === '1'
-if (saver.checked) setEffectBudget('low')
+resetQuality()
 saver.addEventListener('change', () => {
-  setEffectBudget(saver.checked ? 'low' : 'full')
+  resetQuality()
   try { storage?.setItem(SAVER_KEY, saver.checked ? '1' : '0') } catch { /* Keep the session choice. */ }
 })
 let save: ExtractSave = loadExtract(storage)
@@ -1385,7 +1401,7 @@ function frame(now: number): void {
     simBank = clock.bank
     setPaintDt(clock.frameDt)
     if (save.run && !outcome && hudOpen && fieldVisible()) {
-      paint()
+      // The modal owns input. Keep the underlying frame frozen while paused.
     } else if (save.run && !outcome && fieldVisible()) {
       let ended: 'extracted' | 'dead' | null = null
       if (clock.steps > 0) {
@@ -1452,7 +1468,10 @@ function frame(now: number): void {
     if (save.run && !outcome && !hudOpen && fieldVisible()) {
       const spent = performance.now() - workStart
       noteFrameWork(spent)
-      if (!saver.checked) setEffectBudget(renderBudget.sample(spent, raw * 1000))
+      if (!saver.checked && quality.value === 'auto') {
+        graphics.sample(raw*1000)
+        setEffectBudget(active3d ? graphics.level === 'low' ? 'low' : 'full' : renderBudget.sample(spent,raw*1000))
+      }
     }
   } catch (err) {
     console.error(err)
@@ -1755,13 +1774,14 @@ function paint(): void {
   sizeCanvas(canvas, ctx, width, height)
   reveal(run)
   try {
-    active3d = !!render3d?.(run, ctx, width, height, camera.yaw, camera.lift, effectBudgetNow()==='low')
+    active3d = !!render3d?.(run, ctx, width, height, camera.yaw, camera.lift, graphics.level, graphics.reduced)
   } catch (err) {
     console.warn('3D rendering interrupted',err)
     render3d = null
     active3d = false
   }
   gl.hidden = !active3d
+  putText('#resolution',active3d ? graphics.level.toUpperCase()+' · '+gl.width+' × '+gl.height : '2D')
   if (!active3d) drawExtract(ctx, run, width, height)
   const bars = document.querySelector<HTMLElement>('#bars')!
   const mapW = Math.max(64, Math.round(mapCanvas.clientWidth))

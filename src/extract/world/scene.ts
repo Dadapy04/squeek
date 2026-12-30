@@ -1,3 +1,4 @@
+import { profiles, renderSize, type Level } from './quality.ts'
 import * as T from 'three'
 import { Batch } from './batch.ts'
 import { knight, monster } from './actors.ts'
@@ -17,7 +18,7 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
   const camera=new T.PerspectiveCamera(55,1,1,650)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const rocks=new Batch(scene), actors=new Batch(scene)
-  const floor=new T.Mesh(new T.PlaneGeometry(454,302),new T.MeshStandardMaterial({color:0x47576b}))
+  const floor=new T.Mesh<T.PlaneGeometry,T.MeshStandardMaterial|T.MeshLambertMaterial>(new T.PlaneGeometry(454,302),new T.MeshStandardMaterial({color:0x47576b}))
   floor.rotation.x=-Math.PI/2
   floor.receiveShadow=true
   const sun=new T.DirectionalLight(0xffe5c7,2.3)
@@ -40,6 +41,12 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
   let lastRoom='', depth=0, wallKey='', heading=0, lastTime=0, prev:Run|null=null
   let fx=0,fz=0
   const loader=new T.TextureLoader()
+  const frustum=new T.Frustum()
+  const viewProjection=new T.Matrix4()
+  const bounds=new T.Sphere()
+  const fallbackFloor=new T.MeshLambertMaterial()
+  const detailedFloor=floor.material
+  let lastQuality:Level|undefined
 
   // Reuse the gameplay rig and GL context once, then let the title idle.
   renderer.setSize(560,560,false)
@@ -63,26 +70,35 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
   scene.fog=fog
   renderer.setClearAlpha(1)
 
-  return function paint(r:Run,ctx:CanvasRenderingContext2D,w:number,h:number,yaw:number,lift:number,lite:boolean) {
+  return function paint(r:Run,ctx:CanvasRenderingContext2D,w:number,h:number,yaw:number,lift:number,level:Level,reducedPixels:boolean) {
     if(context.isContextLost()) return false
-    const low=lite || Math.min(w,h)<300
-    const ratio=Math.min(ctx.canvas.width/w,Math.sqrt((low?620000:2200000)/(w*h)))
-    const rw=Math.floor(w*ratio),rh=Math.floor(h*ratio)
+    const profile=profiles[level]
+    const low=level==='low'
+    const [rw,rh]=renderSize(level,w,h,window.devicePixelRatio,reducedPixels)
     if(board.width!==rw || board.height!==rh) renderer.setSize(rw,rh,false)
-    renderer.shadowMap.enabled=!low
-    sun.castShadow=!low
+    if (level!==lastQuality) {
+      lastQuality=level
+      renderer.shadowMap.enabled=sun.castShadow=profile.shadow>0
+      sun.shadow.map?.dispose()
+      sun.shadow.map=null
+      sun.shadow.mapSize.set(profile.shadow,profile.shadow)
+      actors.detail(!low)
+      rocks.detail(!low)
+      floor.material=low?fallbackFloor:detailedFloor
+    }
     const [accent,,skyColor]=palette[r.depth-1]
     if(depth!==r.depth) {
       depth=r.depth
       fog.color.setHex(skyColor)
-      const mat=floor.material
+      const mat=detailedFloor
       const url=floors['./stone/'+depth+'.webp']
       loader.load(url,texture=>{
         if (depth!==r.depth || floors['./stone/'+depth+'.webp']!==url) {texture.dispose();return}
         texture.colorSpace=T.SRGBColorSpace
-        texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
+        texture.anisotropy=Math.min(profiles[lastQuality!].anisotropy,renderer.capabilities.getMaxAnisotropy())
         mat.map?.dispose()
-        mat.map=texture
+        mat.map=fallbackFloor.map=texture
+        fallbackFloor.needsUpdate=true
         mat.color.setHex(0xffffff)
         mat.needsUpdate=true
       })
@@ -106,7 +122,8 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     camera.position.set(fx+dist*x,80+lift,fz+dist*z)
     camera.lookAt(fx-28*x,12,fz-28*z)
     camera.updateMatrixWorld()
-    const key=[nextRoom,low,r.slain.length,r.flags?.length,(r.roomClock??0)>8,
+    frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const key=[nextRoom,level,r.slain.length,r.flags?.length,(r.roomClock??0)>8,
       Math.abs(camera.position.x)>106?Math.sign(camera.position.x):0,
       Math.abs(camera.position.z)>146?Math.sign(camera.position.z):0].join(':')
     if(wallKey!==key) {
@@ -128,7 +145,9 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     for(const f of foes) {
       const behind=(f.x-r.x)*x+(f.y-r.y)*z
       const blocksHero=behind>9 && Math.abs((f.x-r.x)*z-(f.y-r.y)*x)<22
-      monster(actors,f,r,accent,reduced.matches,blocksHero)
+      bounds.center.set(f.x,13,f.y)
+      bounds.radius=f.kind==='boss'?120:42
+      if (frustum.intersectsSphere(bounds)) monster(actors,f,r,accent,reduced.matches,blocksHero)
       attackZone(actors,f,yaw)
       if (f.wind>0 && (f.id===HUNTER||f.kind==='boss')) {
         rim.color.setHex(0xff3517)
@@ -136,13 +155,15 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
       }
     }
     actors.at(0,0)
-    for(let i=0;i<(low?16:72);i++) {
+    for(let i=0;i<profile.particles;i++) {
       const a=(i*89)%214-107+Math.sin(i+time)*3
       const b=(i*163)%300-150
       actors.add('fire',i%2?accent:0xffd691,a,(i*17+time*4)%65,b,0.64,1.2,0.64)
     }
     actors.finish()
     renderer.render(scene,camera)
+    board.dataset.calls=String(renderer.info.render.calls)
+    board.dataset.triangles=String(renderer.info.render.triangles)
     ctx.clearRect(0,0,w,h)
     ctx.save()
     ctx.textAlign='center'
