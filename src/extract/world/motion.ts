@@ -39,9 +39,11 @@ export function thrust(remaining:number) {
     contact:Math.max(0,shift/8), engaged:extension }
 }
 
-/** Advance each foot only on its lifted half-cycle. Stride length responds to speed. */
+/** Travel at ground speed while planted. Swing forward with eased toe-off and heel strike. */
 export function foot(phase:number, side:number, stride:number) {
-  const swing=Math.sin(phase)*side
-  const air=Math.max(0,-Math.cos(phase)*side)
-  return { z:-swing*5.7*stride, lift:air*air*3.5*stride, pitch:air*swing*0.82*stride }
+  const halfTurn=(phase/Math.PI+(side===1?0:1))%2
+  const air=Math.max(0,halfTurn-1)
+  const length=Math.min(1,stride)*8.7
+  const z=halfTurn<=1 ? length*(1-2*halfTurn) : length*(2*smooth(air)-1)
+  return {z,lift:Math.sin(air*Math.PI)**2*4*stride,pitch:Math.sin(air*2*Math.PI)*0.36*stride}
 }
