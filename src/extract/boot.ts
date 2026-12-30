@@ -29,7 +29,7 @@ import {
   bagLimit,
   buyGoods,
   EXTRACT_TIME,
-  HP_MAX, lootAtRisk,
+  HP_MAX, lootAtRisk, canChooseDepth, descendFloor, FLOOR_HEAL, strikeDamage,
   SOUL_CAST,
   refreshBanner,
   soulLow,
@@ -59,8 +59,6 @@ import {
   inExtract,
   killRun,
   nearestVein,
-  onStairs,
-  stairsOpen,
   freshValue,
   repairStack,
   insureHeld,
@@ -316,7 +314,26 @@ function bindTap(id: string, onTap: (event: PointerEvent) => void): void {
 }
 bindTap('#attack', () => { pressAttack() })
 bindTap('#dodge', () => { tap.dodge = true })
-bindTap('#open', () => { tap.interact = true })
+const descent = document.querySelector<HTMLDialogElement>('#descent')!
+function interact(): void {
+  if (hudOpen || !save.run) return
+  const r = save.run
+  if (!canChooseDepth(r)) { tap.interact = true; return }
+  const next = depthPlan(r.depth + 1)
+  putText('#nextBoss', 'D' + next.depth + '  /  ' + bossDisplay(next.boss.id, next.boss.name))
+  putText('#wager', t('risk.next', { n: lootAtRisk(r), hp: Math.min(HP_MAX, Math.ceil(r.hp) + Math.round(HP_MAX * FLOOR_HEAL)) }))
+  putText('#reward', t('risk.reward', { name: bladeDisplay(next.sword.id, next.sword.name), power: strikeDamage(r), need: next.recommend }))
+  keys.clear()
+  releaseBlock()
+  descent.returnValue = 'stay'
+  descent.showModal()
+  syncHud()
+}
+descent.addEventListener('close', () => {
+  if (save.run && canChooseDepth(save.run) && descent.returnValue === 'deeper') descendFloor(save.run)
+  syncHud()
+})
+bindTap('#open', interact)
 bindTap('#claim', (event) => { event.stopPropagation(); tap.claim = true })
 bindTap('#useBandage', () => { tap.use = 'bandage' })
 bindTap('#useTonic', () => { tap.use = 'tonic' })
@@ -478,7 +495,7 @@ function closeSettings(): void {
 function syncHud(): void {
   const settings = document.querySelector<HTMLElement>('#settings')!
   const overlay = document.querySelector<HTMLElement>('#overlay')!
-  hudOpen = !settings.hidden || !overlay.hidden
+  hudOpen = !settings.hidden || !overlay.hidden || descent.open
 }
 let panelCopy: { title: MsgKey; body: MsgKey } | null = null
 function openPanel(title: MsgKey, body: MsgKey): void {
@@ -1182,6 +1199,7 @@ window.addEventListener('pointercancel', (event) => {
 
 const keys = new Set<string>()
 window.addEventListener('keydown', (event) => {
+  if (descent.open) return
   if (titleOpen && event.key === 'Enter') {
     event.preventDefault()
     dismissTitle()
@@ -1199,7 +1217,7 @@ window.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() === 'j') pressAttack()
   if (event.key.toLowerCase() === 'f') { blocking = true; blockBtn?.setAttribute('aria-pressed', 'true') }
   if (event.key.toLowerCase() === 'k') tap.dodge = true
-  if (event.key.toLowerCase() === 'e') tap.interact = true
+  if (event.key.toLowerCase() === 'e' && !event.repeat) interact()
   if (event.key.toLowerCase() === 'g') tap.claim = true
   if (event.key.toLowerCase() === 'r') tap.use = 'bandage'
   if (event.key.toLowerCase() === 'q') tap.soul = true
@@ -1702,7 +1720,7 @@ function paint(): void {
   const open = document.querySelector<HTMLButtonElement>('#open')!
   const propNear = usableProp(run)
   const veinNear = propNear == null && !near ? nearestVein(run) : null
-  const stairsReady = onStairs(run) && stairsOpen(run)
+  const stairsReady = canChooseDepth(run)
   open.hidden = !near && propNear == null && veinNear == null && !stairsReady
   const needKey = propNear?.kind === 'chest' && propNear.lock === 'key' && (run.keys ?? 0) <= 0
   if (!open.hidden) open.textContent = stairsReady ? t('stairs.down') : needKey ? t('hud.needKey') : propNear?.kind === 'barrel' ? t('hud.fuse') : veinNear ? t('hud.mine') : propNear?.kind === 'chest' ? t('hud.open') : t('hud.open')

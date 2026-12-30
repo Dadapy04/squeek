@@ -265,6 +265,8 @@ describe('seven depths', () => {
     run.slain.push(boss.id)
     boss.hp = 0
     expect(stairsOpen(run)).toBe(true)
+    step(run, still, 0.05)
+    expect(run.depth).toBe(1)
     const value = lootAtRisk(run)
     expect(value).toBeGreaterThan(0)
     expect(descendFloor(run)).toBe(true)
