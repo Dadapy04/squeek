@@ -106,8 +106,8 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
       sun.shadow.map?.dispose()
       sun.shadow.map=null
       sun.shadow.mapSize.set(profile.shadow,profile.shadow)
-      actors.detail(!low)
-      rocks.detail(!low)
+      actors.detail(!low,profile.shadow>0)
+      rocks.detail(!low,profile.shadow>0)
       floor.material=low?fallbackFloor:detailedFloor
     }
     const [accent,,skyColor]=palette[r.depth-1]
@@ -181,9 +181,9 @@ export function expedition(board:HTMLCanvasElement, portrait:HTMLCanvasElement) 
     sky.intensity=r.gloom?0.38:1.06
     sun.intensity=r.gloom?0.3:2.22
     fog.density=r.gloom?0.008:0.0034
-    lantern.position.set(r.x+9*x-15*z,38,r.y+9*z+15*x)
+    lantern.position.set(r.x+6*x-23*z,42,r.y+6*z+23*x)
     lantern.color.setHex(r.hurt?0xff381a:r.channel?0x7dffcd:0xffc180)
-    lantern.intensity=2900+Math.sin(time*9)*110
+    lantern.intensity=2350+Math.sin(time*9)*110
     rim.intensity=r.gloom?1350:10800
     rim.color.setHex(accent)
     rim.position.set(r.x-64*x,31,r.y-64*z)
