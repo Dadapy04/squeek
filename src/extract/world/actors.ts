@@ -4,20 +4,24 @@ import { cut, foot, thrust } from './motion.ts'
 
 const iron=0x414d66, trim=0xffc457, hide=0x74412b, scarf=0xcc2e28, steel=0xc8dfed
 const pi=Math.PI
-type KnightPose = Pick<Run, 'age'|'stepping'|'gait'|'hurt'|'swing'|'spear'|'sword'|'blade'|'shield'|'blocking'|'dodge'|'x'|'y'|'soul'|'backhand'>
-export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, stride=0, guard=0) {
+type KnightPose = Pick<Run, 'age'|'stepping'|'gait'|'hurt'|'swing'|'spear'|'sword'|'blade'|'shield'|'blocking'|'dodge'|'x'|'y'|'soul'|'backhand'|'guardImpact'>
+export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, stride=0, guard=0, side=0, forward=1) {
   const t = reduce ? 0 : r.age
-  const pace = Math.sin(phase)*stride
+  const pace = Math.cos(phase)*stride
+  const clash=(r.guardImpact??0)/0.22
+  const brace=reduce?0:Math.sin(pi*clash)*clash
+  const sway=reduce?0:Math.sin(phase)*stride*0.68
+  const blink=reduce?1:1-0.91*Math.max(0,1-Math.abs(t%3.73-3.51)/0.082)
   const elapsed = SWING_TOTAL-r.swing
   const pose = r.spear ? thrust(r.swing) : cut(elapsed,!!r.backhand)
   const dodge = Math.sin(pi*r.dodge/0.26)
   const recoil = reduce ? 0 : Math.sin(pi*r.hurt/0.18)
-  const bob = reduce ? 0 : 0.52*stride*Math.cos(2*phase)+Math.sin(t*3)*0.14
+  const bob = reduce ? 0 : -0.52*stride*Math.cos(2*phase)+Math.sin(t*3)*0.14
     -1.8*dodge-0.86*pose.contact-0.8*guard
-  const lean = 0.087*stride+0.36*dodge+0.09*pose.contact-0.12*recoil
+  const lean = 0.087*stride*forward-0.14*brace+0.36*dodge+0.09*pose.contact-0.12*recoil
   const twist = pose.turn - 0.115*pace + 0.22*guard
-  const weight = pose.shift - 1.6*recoil
-  const ox=r.x+Math.sin(yaw)*weight, oz=r.y+Math.cos(yaw)*weight
+  const weight = pose.shift - 1.6*recoil - 2.2*brace
+  const ox=r.x+Math.sin(yaw)*weight+Math.cos(yaw)*sway, oz=r.y+Math.cos(yaw)*weight-Math.sin(yaw)*sway
   const fur = r.hurt > 0 ? 0xff6a52 : 0xd59558
   b.at(r.x,r.y,yaw)
   b.add('shade',0x010309,0,0.26,-1,42,1,30)
@@ -28,20 +32,31 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   }
   for (const j of [-1,1]) {
     const step=foot(phase,j,stride)
-    const z=step.z-j*(1+pose.contact*3+dodge*3)
+    const z=step.z*forward-j*(1+pose.contact*3+dodge*3)
     const ankle=2+step.lift
     const knee=2.4+z*0.55+step.lift*0.62+weight*0.5
     const hip=3.5*j
-    b.link(iron,hip,9+bob,weight,hip,5.5,knee,4.7)
-    b.link(hide,hip,5.5,knee,hip,ankle,z,4.6)
-    b.add('metal',iron,hip,5.3,knee,5.1,4.2,5.6)
-    b.add('pack',hide,hip,ankle,z+0.7,5.4,3.5,7.4,0,step.pitch)
-    b.add('pack',0x211c22,hip,ankle-1.25,z+0.7,5.5,1.3,7.6,0,step.pitch)
+    const toe=hip+step.z*side
+    const joint=hip+step.z*side*0.5
+    if (!reduce && stride>0.3) {
+      const since=(phase/pi+(j===1?0:1))%2
+      if(since<0.48) {
+        const dust=1-since/0.48
+        b.add('halo',0x9d886d,toe,0.34,z,11*dust,12*dust,1,0,-pi/2)
+      }
+    }
+    b.link(iron,hip+sway,9+bob,weight,joint,5.5,knee,4.7)
+    b.link(hide,joint,5.5,knee,toe,ankle,z,4.6)
+    b.add('metal',iron,joint,5.3,knee,5.1,4.2,5.6)
+    b.add('pack',hide,toe,ankle,z+0.7,5.4,3.5,7.4,0,step.pitch)
+    b.add('pack',0x211c22,toe,ankle-1.25,z+0.7,5.5,1.3,7.6,0,step.pitch)
   }
   b.at(ox,oz,yaw+twist,bob,1,lean)
   b.add('oval',iron,0,11,0,14,15,10)
   b.add('rod',hide,0,9,0,15,2,11)
   b.add('block',trim,0,9,5.3,4,3,1)
+  // The eyes track the target ahead of the shoulders.
+  b.at(ox,oz,yaw+twist*0.49,bob*0.7,1,lean*0.66)
   b.add('oval',fur,0,22,0,18,15,16)
   b.add('oval',0xffe3aa,0,19.7,6,12,7,8)
   b.add('oval',0x3c242a,0,21.2,10,3,2,2)
@@ -58,10 +73,14 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   b.add('rod',hide,0,27,7,6,3,6,0,pi/2)
   b.add('fire',0xfff7cd,0,27,9,5,5,4)
   for (const j of [-1,1]) {
-    b.add('oval',fur,8.6*j,27.6,0,9.4,9.8,5.4)
-    b.add('oval',0xf0816d,8*j,27,1.6,6.5,6.5,2.2)
-    b.add('oval',0x190f13,4.8*j,22.5,6.8,2.2,3.5,2)
-    b.add('fire',0xffffff,4.9*j,23,7.8,0.9,1,0.8)
+    const ear=reduce?0:0.35*Math.sin(t*4.1+j)+0.46*pace*j
+    b.add('oval',fur,8.6*j,27.6+ear,0,9.4,9.8,5.4)
+    b.add('oval',0xf0816d,8*j,27+ear,1.6,6.5,6.5,2.2)
+    b.add('oval',0x190f13,4.8*j,22.5,6.8,2.2,3.5*blink,2)
+    b.add('fire',0xffffff,4.9*j,23,7.8,0.9,blink,0.8)
+  }
+  b.at(ox,oz,yaw+twist,bob,1,lean)
+  for (const j of [-1,1]) {
     b.add('metal',steel,7*j,14,0,7,6,8)
     b.add('rod',trim,7*j,13,0,7.5,1,8)
   }
@@ -94,7 +113,7 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   const carry=pace*(1-pose.engaged)
   const handY=pose.gripY+bob
   const handZ=pose.gripZ-2.3*carry
-  const offX=9-7*guard, offZ=4+8*guard+2.6*carry
+  const offX=9-7*guard, offZ=4+8*guard+2.6*carry-3.2*brace
   b.at(ox,oz,yaw)
   for (const j of [-1,1]) {
     const x=j<0?pose.gripX:offX, y=j<0?handY:10+bob+2*guard, z=j<0?handZ:offZ
@@ -107,6 +126,13 @@ export function knight(b:Batch,r:KnightPose,yaw:number,reduce:boolean, phase=0, 
   if (r.shield) {
     for (const [c,size,offset] of [[trim,15,0],[iron,13,1],[trim,6,2]]) {
       b.add('rod',c,offX,11+bob+2*guard,offZ+1+offset,size,2,size,0,pi/2,0.55*(1-guard))
+    }
+  }
+  if (clash>0) {
+    b.add('halo',r.shield?0x72eeff:0xff733d,offX,12,offZ+2,32*clash,32*clash,1,0,0,pi)
+    if(!reduce) for(let i=0;i<10;i++){
+      const a=i*2.4, d=4+(1-clash)*(10+i)
+      b.add('fire',i%2?trim:steel,offX+Math.cos(a)*d,12+Math.sin(a)*d,offZ+3,1,6*clash,1,a-pi/2)
     }
   }
   if (!(r.sword || r.blade || r.spear)) return
@@ -138,7 +164,7 @@ export function monster(b:Batch,f:Foe,r:Run,accent:number,reduce:boolean,occludi
   b.at(f.x,f.y,yaw,0,scale)
   b.add('shade',0x010308,0,0.15,0,40,1,32)
   if (f.hidden) { b.add('stone',hide,0,0,0,18,8,18); return }
-  const impact=reduce?0:Math.sin(pi*f.flash/0.14)
+  const impact=reduce?0:Math.sin(pi*Math.min(0.92,(f.flash??0)/0.14))
   const brace=reduce?0:Math.min(1,f.wind*6)
   const y=(wing?15+Math.sin(t*5)*3:Math.abs(Math.sin(t*7))*1.4)+1.5*impact
   b.at(f.x,f.y,yaw,y,scale,f.stun?0.46:-0.25*brace-0.28*impact)

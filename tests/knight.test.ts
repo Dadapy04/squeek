@@ -24,3 +24,12 @@ it.each([false,true])('matches damage bearing throughout the slash and returns t
 it('keeps one boot planted throughout the stride',()=>{
   for(let i=0;i<64;i++) expect(Math.min(foot(i/10,1,1).lift,foot(i/10,-1,1).lift)).toBe(0)
 })
+it('plants the stepping boot at ground speed and swaps support without snapping',()=>{
+  const dt=0.2
+  expect(foot(dt,1,1).z-foot(0,1,1).z).toBeCloseTo(-dt*17.4/Math.PI)
+  for (const side of [-1,1]) for(const phase of [Math.PI,Math.PI*2]) {
+    const before=foot(phase-0.0001,side,1), after=foot(phase+0.0001,side,1)
+    expect(Math.abs(before.z-after.z)).toBeLessThan(0.002)
+    expect(Math.abs(before.lift-after.lift)).toBeLessThan(0.002)
+  }
+})

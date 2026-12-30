@@ -127,6 +127,10 @@ export interface Run {
   lastSlash?: number
   backhand?: boolean
   gait: number
+  /** Cosmetic walk clock, only advanced by actual motion inside one room. */
+  stridePhase?: number
+  moveHeading?: number
+  guardImpact?: number
   cape: number
   age: number
   stepping: boolean
@@ -1505,6 +1509,7 @@ function hurtPlayer(run: Run, amount: number, fromX: number, fromY: number): voi
     return
   }
   if (run.blocking && run.shield != null && run.shield > 0 && threatInFront(run, fromX, fromY)) {
+    run.guardImpact = 0.22
     run.shield -= 1
     float(run, t('hit.block'))
     if (run.shield <= 0) {
@@ -1622,6 +1627,7 @@ export function step(run: Run, input: Input, dt: number): StepResult {
   run.dodge = Math.max(0, run.dodge - h)
   run.dodgeCd = Math.max(0, run.dodgeCd - h)
   run.hurt = Math.max(0, run.hurt - h)
+  run.guardImpact = Math.max(0,(run.guardImpact??0)-h)
   run.breakFx = Math.max(0, run.breakFx - h)
   run.age += h
   run.bagPulse = Math.max(0, (run.bagPulse ?? 0) - h)
@@ -1630,6 +1636,7 @@ export function step(run: Run, input: Input, dt: number): StepResult {
   run.floats = run.floats.filter((item) => item.life > 0)
 
   const len = Math.hypot(input.moveX, input.moveY)
+  const originRoom=run.roomId
   const originX = run.x
   const originY = run.y
   const casting = (run.soul?.cast ?? 0) > 0
@@ -1656,6 +1663,12 @@ export function step(run: Run, input: Input, dt: number): StepResult {
   crossZone(run)
   tickDungeon(run, h)
   run.stepping = Math.hypot(run.x - originX, run.y - originY) > 0.04 && run.dodge <= 0
+  if (run.stepping && originRoom===run.roomId && len>0.15) {
+    const dx=run.x-originX,dy=run.y-originY
+    const distance=Math.min(Math.hypot(dx,dy),h*(run.sprinting?120:92))
+    run.moveHeading=Math.atan2(dy,dx)
+    run.stridePhase=(run.stridePhase??0)+distance*(run.sprinting?0.149:0.17)
+  }
   if (run.stepping) run.gait += h * (run.sprinting ? 14 : 10)
   else run.gait *= Math.max(0, 1 - h * 12)
   const capeWant = run.facing + Math.PI
