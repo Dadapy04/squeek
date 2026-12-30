@@ -2704,7 +2704,7 @@ function tickHazard(run: Run, room: RoomNode, h: number): void {
   }
 }
 
-function doorAllowed(run: Run, room: RoomNode, door: { lock: string; to: string }): boolean {
+export function doorAllowed(run: Run, room: RoomNode, door: { lock: string; to: string }): boolean {
   if (door.lock === 'none') return true
   if (door.lock === 'combat') return roomClear(run, room.id)
   if (door.lock === 'secret') return !!run.flags?.includes(`secret:${door.to}`)
