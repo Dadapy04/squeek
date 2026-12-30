@@ -32,12 +32,12 @@
     <meta name="twitter:image" content="https://squeekextract.xyz/press/og.png" />
     <meta name="twitter:image:alt" content="Squeek title, the hamster, and a mine depth" />
     <title>Squeek: Extraction Survival</title>
-    <script type="module" crossorigin src="./assets/main-B9YGRarE.js"></script>
+    <script type="module" crossorigin src="./assets/main-DxNxsktQ.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
-    <link rel="modulepreload" crossorigin href="./assets/three.module-AyWwLwQ3.js">
+    <link rel="modulepreload" crossorigin href="./assets/three.module-q5y7Fv86.js">
     <link rel="modulepreload" crossorigin href="./assets/wheel-BKW0ZpM6.js">
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-DclECHGd.js">
-    <link rel="stylesheet" crossorigin href="./assets/main-xTZhXAww.css">
+    <link rel="stylesheet" crossorigin href="./assets/main-CeNSTtz1.css">
   </head>
   <body data-drive="normal" class="title">
     <div id="bootSplash" role="status">Squeek</div>
@@ -206,6 +206,7 @@
           <button id="claim" type="button" hidden>Take</button>
           <button id="bagSwap" type="button" hidden data-i18n="hud.bagSwap">Open bag</button>
           <button id="support" type="button" hidden>Hold</button>
+          <button id="sprint" type="button" aria-pressed="false" data-i18n="hud.sprint">Sprint</button>
           <button id="dodge" type="button" data-i18n="hud.dodge">Dodge</button>
           <button id="useItem" type="button"><span data-i18n="hud.item">Item</span> <b id="itemCount">0</b></button>
           <button id="soul" type="button" hidden data-i18n="hud.soul">Soul</button>
@@ -225,8 +226,23 @@
               <span aria-hidden="true">|</span>
               <button type="button" data-set-lang="en">EN</button>
             </div>
+            <label class="mix"><span data-i18n="settings.quality">Graphics</span>
+              <select id="quality">
+                <option value="auto">Auto</option><option value="low">Low</option>
+                <option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option>
+              </select>
+              <small id="resolution"></small>
+            </label>
             <label class="mix"><span data-i18n="settings.saver">Battery saver</span><input id="powerSave" type="checkbox" /></label>
+            <details class="controls">
+              <summary data-i18n="settings.controls">Controls</summary>
+              <label class="mix"><span data-i18n="settings.sens">Sensitivity</span><input id="sensitivity" type="range" min="35" max="200" value="100" /><output id="sensValue">100%</output></label>
+              <label class="mix"><span data-i18n="settings.size">Button size</span><input id="buttonSize" type="range" min="90" max="125" value="100" /><output id="sizeValue">100%</output></label>
+              <label class="mix"><span data-i18n="settings.inset">Thumb reach</span><input id="inset" type="range" min="0" max="55" value="0" /></label>
+              <p data-i18n="settings.guide"></p>
+            </details>
             <p class="tip" data-i18n="settings.tip">For a full screen on iPhone: Share → Add to Home Screen.</p>
+            <label class="mix"><span data-i18n="settings.master">Master</span><input id="masterVol" type="range" min="0" max="100" value="100" /></label>
             <label class="mix"><span data-i18n="settings.music">Music</span><input id="musicVol" type="range" min="0" max="100" value="35" /></label>
             <label class="mix"><span data-i18n="settings.sfx">Effects</span><input id="sfxVol" type="range" min="0" max="100" value="70" /></label>
             <button id="muteMix" type="button" data-i18n="settings.mute">Mute</button>
