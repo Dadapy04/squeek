@@ -1041,3 +1041,22 @@ body, #field, #base, #result, #settings, #overlay, #workshop, #title { font-fami
 button, summary, label { touch-action:manipulation }
 #tip[data-at="stick"] { pointer-events:none; bottom:132px }
 #tip[data-at="stick"] button { pointer-events:auto }
+
+@media (pointer:fine) {
+  #moveZone, #stickCol { display:none }
+  #field.aiming::after { content:''; position:absolute; inset:50% auto auto 50%; width:5px; height:5px; background:white; border-radius:50%; box-shadow:0 0 5px black }
+}
+.controls { padding:10px; border-radius:10px; border:1px solid var(--edge); font-size:13px; line-height:1.5 }
+.controls summary { cursor:pointer; color:var(--brass); font-weight:bold }
+.controls .mix input { min-width:65px }
+.controls output { min-width:40px }
+#field #actions { right:calc(max(12px,var(--safe-r)) + var(--inset,0px)); transform:scale(var(--button-scale,1)); transform-origin:bottom right }
+#field #actions #sprint { right:134px; bottom:12px; padding:2px; font-size:12px }
+#field #actions #soul { right:184px; bottom:10px }
+@media(min-width:1200px) and (min-height:700px) {
+  #field #actions #sprint {right:164px}
+  #field #actions #soul {right:224px}
+}
+@media(max-height:370px) {
+  #field #actions { transform:scale(min(var(--button-scale,1),1.05)) }
+}

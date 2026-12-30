@@ -118,6 +118,7 @@ const gl = document.createElement('canvas')
 gl.id = 'mine3d'
 canvas.before(gl)
 const camera = orbit(field)
+document.addEventListener('pointerlockchange', () => field.classList.toggle('aiming',document.pointerLockElement === field))
 let render3d: ReturnType<typeof expedition> = null
 try { render3d = expedition(gl,titleCanvas) } catch (error) { console.warn('WebGL unavailable', error) }
 let active3d = !!render3d
@@ -125,6 +126,20 @@ const blockBtn = document.querySelector<HTMLButtonElement>('#block')
 field.addEventListener('contextmenu', (event) => event.preventDefault())
 field.addEventListener('selectstart', (event) => event.preventDefault())
 const storage = probe()
+for (const [id,apply] of [
+  ['sensitivity', (n:number) => { camera.sensitivity = n/100; document.querySelector('#sensValue')!.textContent = n+'%' }],
+  ['buttonSize', (n:number) => { field.style.setProperty('--button-scale', String(n/100)); document.querySelector('#sizeValue')!.textContent = n+'%' }],
+  ['inset', (n:number) => field.style.setProperty('--inset', n+'px')],
+] as const) {
+  const input = document.getElementById(id) as HTMLInputElement
+  const key = 'squeek.controls.' + id
+  input.value = storage?.getItem(key) ?? input.defaultValue
+  apply(input.valueAsNumber)
+  input.oninput = () => {
+    apply(input.valueAsNumber)
+    try { storage?.setItem(key,input.value) } catch { /* local preference only */ }
+  }
+}
 const saver = document.querySelector<HTMLInputElement>('#powerSave')!
 const SAVER_KEY = 'squeek.power-save'
 const renderBudget = new RenderBudget()
@@ -139,6 +154,7 @@ let picks: Stack[] = []
 let stick = { x: 0, y: 0, active: false }
 const tap = { attack: false, dodge: false, interact: false, claim: false, soul: false, use: null as ItemKind | null }
 let blocking = false
+let sprint = false
 let bringShield = false
 let stashFocus: { kind: ItemKind; coins?: number; spearId?: string; bladeId?: string; box?: boolean; shield?: boolean } | null = null
 let outcome: 'extracted' | 'dead' | null = null
@@ -305,7 +321,8 @@ function pressAttack(): void {
   unlockAudio()
   onSwordPress({
     begin: () => {
-      if (active3d && !run.stepping && !run.swing) {
+      if (document.pointerLockElement === field) run.facing = -camera.yaw-Math.PI/2
+      else if (active3d && !run.stepping && !run.swing) {
         let reach = run.spear ? 64 : 46
         for (const f of foeView(run)) {
           const distance = Math.hypot(f.x-run.x, f.y-run.y)
@@ -333,6 +350,11 @@ function bindTap(id: string, onTap: (event: PointerEvent) => void): void {
     onTap(event)
   })
 }
+field.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'mouse' || event.button !== 0 || hudOpen) return
+  if (document.pointerLockElement === field || (event.target instanceof Element && event.target.closest('#stage,#moveZone'))) pressAttack()
+})
+bindTap('#sprint', () => { sprint = !sprint })
 bindTap('#turn', () => {
   if (save.run && !hudOpen) { camera.yaw = Math.PI / 2 - save.run.facing; camera.lift = 0 }
 })
@@ -520,7 +542,10 @@ function syncHud(): void {
   const settings = document.querySelector<HTMLElement>('#settings')!
   const overlay = document.querySelector<HTMLElement>('#overlay')!
   hudOpen = !settings.hidden || !overlay.hidden || descent.open
-  if (hudOpen) clearControls()
+  if (hudOpen) {
+    if (document.pointerLockElement === field) document.exitPointerLock()
+    clearControls()
+  }
 }
 let panelCopy: { title: MsgKey; body: MsgKey } | null = null
 function openPanel(title: MsgKey, body: MsgKey): void {
@@ -1200,6 +1225,7 @@ const moveZone = document.querySelector<HTMLElement>('#moveZone')!
 const knob = document.querySelector<HTMLElement>('#knob')!
 let stickPointer: number | null = null
 moveZone.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'mouse') return
   if (hudOpen || stickPointer != null || !fieldVisible()) return
   if ((event.target as Element | null)?.closest?.('#minimap, #slots .slot, #actions button, #shortcuts button, #bars, #gear')) return
   stickPointer = event.pointerId
@@ -1220,6 +1246,7 @@ function endStick(event: PointerEvent): void {
 function resetStick(): void {
   const id = stickPointer
   stickPointer = null
+  sprint = false
   if (id !== null && moveZone.hasPointerCapture(id)) moveZone.releasePointerCapture(id)
   stick = { x: 0, y: 0, active: false }
   placeKnob()
@@ -1270,6 +1297,12 @@ window.addEventListener('keydown', (event) => {
   if (hudOpen) {
     if (event.key.toLowerCase() === 'i' && !event.repeat && !document.querySelector<HTMLElement>('#overlay')!.hidden) closeOverlay()
     return
+  }
+  if (event.key.toLowerCase() === 'v' && !event.repeat && active3d && field.requestPointerLock) {
+    if (document.pointerLockElement === field) document.exitPointerLock()
+    else {
+      try { void field.requestPointerLock()?.catch(() => undefined) } catch { /* right drag stays available */ }
+    }
   }
   keys.add(event.key.toLowerCase())
   if (event.key.toLowerCase() === 'c' && save.run) { camera.yaw = Math.PI / 2 - save.run.facing; camera.lift = 0 }
@@ -1689,7 +1722,8 @@ function readInput(): Input {
   if (keys.has('d') || keys.has('arrowright')) x += 1
   const shrine = save.run != null && soulNear(save.run)
   const move = relativeMove(x,y,active3d?camera.yaw:0)
-  return { ...move, attack: tap.attack, dodge: tap.dodge, interact: tap.interact && !shrine, block: blocking, use: tap.use, soul: tap.soul }
+  const aim = active3d && document.pointerLockElement === field ? -camera.yaw-Math.PI/2 : undefined
+  return { ...move, aim, sprint: sprint || keys.has('shift'), attack: tap.attack, dodge: tap.dodge, interact: tap.interact && !shrine, block: blocking, use: tap.use, soul: tap.soul }
 }
 
 function putText(selector: string, value: string): void {
@@ -1745,6 +1779,7 @@ function paint(): void {
   putText('#stamText', t('hud.stam', { n: Math.ceil(run.stam), max: STAM_MAX }))
   putText('#zoneText', zoneLabel(run.zone))
   putText('#bagText', t('hud.bag', { n: carriedCount(run), max: bagLimit(run) }))
+  document.querySelector('#sprint')!.setAttribute('aria-pressed',String(sprint || run.sprinting === true))
   const bagLit = (run.bagPulse ?? 0) > 0
   document.querySelector('#openBag')?.classList.toggle('pulse', bagLit)
   document.querySelector('#bagText')?.classList.toggle('pulse', bagLit)
@@ -2523,6 +2558,7 @@ function chip(label: string, onClick: () => void, kind?: string): HTMLButtonElem
 }
 
 function show(which: 'base' | 'field' | 'result'): void {
+  if (which !== 'field' && document.pointerLockElement === field) document.exitPointerLock()
   base.hidden = which !== 'base'
   field.hidden = which !== 'field'
   result.hidden = which !== 'result'
