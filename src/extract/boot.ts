@@ -357,7 +357,8 @@ function pressAttack(): void {
       return trySwing(run)
     },
     whoosh: () => {
-      playCue('player.swing', mixPref())
+      const side = Math.sin(run.facing + (active3d ? camera.yaw : 0))
+      playCue('player.swing', mixPref(), undefined, undefined, run.spear ? 0 : (run.backhand?0.54:-0.54)*side)
       if (lastEar) lastEar = { ...lastEar, swing: run.swing }
     },
     reject: () => { playRejectClick(mixPref()) },
@@ -1091,7 +1092,7 @@ function audioPref() {
   return { muted: mix.muted, volume: mix.sfx }
 }
 let lastEar: Ear | null = null
-let floatCursor = 0
+let lastFloat: NonNullable<ExtractSave['run']>['floats'][number] | undefined
 function lineCue(text: string, playerHurt: boolean): 'player.miss' | 'player.glance' | 'player.crit' | 'player.hit' | 'foe.hurt' | 'world.lock' | 'world.crate' | 'world.chip' | 'world.full' | 'world.hazard' | 'world.trap' | 'world.lever' | 'world.slam' | 'world.fast' | null {
   if (text === t('hit.miss')) return 'player.miss'
   if (text === t('hit.glance') || text === t('hit.weak')) return 'player.glance'
@@ -1149,7 +1150,7 @@ function hear(run: ExtractSave['run']): void {
   if (!run || outcome) {
     huntBeat = -1
     lastEar = null
-    floatCursor = 0
+    lastFloat = undefined
     playBed(bedFor({ title: titleOpen, run: false }), pref)
     return
   }
@@ -1166,12 +1167,13 @@ function hear(run: ExtractSave['run']): void {
   const prevHp = lastEar?.hp
   const cues = cuesFromDelta(deltaFromSnaps(lastEar, earOf(run)))
   lastEar = earOf(run)
-  if (run.floats.length < floatCursor) floatCursor = 0
-  for (const line of run.floats.slice(floatCursor)) {
+  const from = lastFloat ? run.floats.lastIndexOf(lastFloat)+1 : 0
+  for (let i=from;i<run.floats.length;i++) {
+    const line=run.floats[i]!
     const cue = lineCue(line.text, prevHp != null && run.hp < prevHp - 0.5)
     if (cue) playCue(cue, pref)
   }
-  floatCursor = run.floats.length
+  lastFloat = run.floats[run.floats.length-1]
   for (const cue of cues) {
     if (cue === 'fuse.tick' || cue === 'barrel.boom') continue
     if (cue === 'boss.die') {

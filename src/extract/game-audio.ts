@@ -188,7 +188,7 @@ export function deltaFromSnaps(prev: Ear | null, next: Ear): CueDelta {
   if (next.stepping) d.step = true
   if (next.swing > prev.swing + 0.05) d.swing = true
   if (next.dodge > prev.dodge) d.dodge = true
-  if (next.blocking && !prev.blocking) d.block = true
+  if ((next.blocking && !prev.blocking) || (next.shield ?? 0) < (prev.shield ?? 0)) d.block = true
   if ((prev.shield ?? 0) > 0 && (next.shield ?? 0) <= 0) d.break = true
   if (next.hp < prev.hp - 0.5 && next.hp > 0) d.hurt = true
   if (prev.hp > 0 && next.hp <= 0) d.death = true
@@ -242,6 +242,12 @@ type Recipe = { wave: OscillatorType; freq: number; dur: number; slide: number; 
 const RECIPE: Record<SoundCue, Recipe> = Object.fromEntries(SOUND_CUES.map((id) => [id, recipe(id)])) as Record<SoundCue, Recipe>
 
 function recipe(id: string): Recipe {
+  if (id === 'player.swing') return { wave:'sine', freq:265, dur:0.24, slide:0.26, noise:3.2, gain:0.13 }
+  if (id === 'player.hit') return { wave:'triangle', freq:188, dur:0.17, slide:0.28, noise:1.2, gain:0.33 }
+  if (id === 'player.crit') return { wave:'triangle', freq:294, dur:0.32, slide:0.18, noise:1.6, gain:0.34 }
+  if (id === 'player.miss') return { wave:'sine', freq:128, dur:0.09, slide:0.5, noise:1.5, gain:0.035 }
+  if (id === 'player.dodge') return { wave:'sine', freq:110, dur:0.19, slide:0.46, noise:2.5, gain:0.1 }
+  if (id === 'player.block' || id === 'player.glance') return { wave:'triangle', freq:480, dur:0.23, slide:0.89, noise:0.42, gain:0.115 }
   const n = id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0)
   const freq = 90 + (n % 28) * 18
   if (id.includes('boom') || id.includes('death') || id.includes('break')) return { wave: 'sawtooth', freq: 70 + (n % 5) * 12, dur: 0.28, slide: 0.35, noise: 0.7, gain: 0.22 }
@@ -341,7 +347,8 @@ export function playCue(id: SoundCue, pref: AudioPref, now = typeof performance 
   const gain = audio.createGain()
   const peak = tone.gain * pref.sfx
   if (id === 'player.swing') {
-    gain.gain.setValueAtTime(Math.max(0.0002, peak), when)
+    gain.gain.setValueAtTime(peak*0.14, when)
+    gain.gain.linearRampToValueAtTime(peak, when+0.112)
     gain.gain.exponentialRampToValueAtTime(0.0001, when + tone.dur)
   } else {
     gain.gain.setValueAtTime(0.0001, when)
@@ -351,6 +358,10 @@ export function playCue(id: SoundCue, pref: AudioPref, now = typeof performance 
   if (pan && audio.createStereoPanner) {
     const spatial = audio.createStereoPanner()
     spatial.pan.value = Math.max(-1, Math.min(1, pan))
+    if (id === 'player.swing') {
+      spatial.pan.setValueAtTime(-pan, when+0.074)
+      spatial.pan.linearRampToValueAtTime(pan, when+0.21)
+    }
     gain.connect(spatial)
     spatial.connect(sfxGain)
   } else gain.connect(sfxGain)
@@ -373,10 +384,31 @@ export function playCue(id: SoundCue, pref: AudioPref, now = typeof performance 
     src.buffer = noiseBuffer(audio)
     const ng = audio.createGain()
     ng.gain.value = tone.noise * peak
-    src.connect(ng)
+    if (id === 'player.swing' || id === 'player.dodge') {
+      // A narrow air hiss opens during the cut and falls away at recovery.
+      const air=audio.createBiquadFilter()
+      air.type='bandpass'
+      air.frequency.value=540
+      air.frequency.exponentialRampToValueAtTime?.(3400*jitter,when+0.124)
+      air.frequency.exponentialRampToValueAtTime?.(390,when+tone.dur)
+      src.connect(air)
+      air.connect(ng)
+    } else src.connect(ng)
     ng.connect(gain)
     src.start(when)
     src.stop(when + tone.dur)
+  }
+  if (id === 'player.glance' || id === 'player.block' || id === 'player.crit' || id === 'player.hit') {
+    // Inharmonic blade resonance shares the bounded voice and the effects slider.
+    const ring=audio.createOscillator(), level=audio.createGain()
+    ring.type='sine'
+    ring.frequency.value=jitter*(id==='player.hit'?924:id==='player.crit'?2060:1463)
+    level.gain.setValueAtTime(id==='player.hit'?0.24:0.68,when)
+    level.gain.exponentialRampToValueAtTime(0.002,when+tone.dur)
+    ring.connect(level)
+    level.connect(gain)
+    ring.start(when)
+    ring.stop(when+tone.dur)
   }
   return true
 }
